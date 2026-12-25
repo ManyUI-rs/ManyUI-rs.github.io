@@ -6,36 +6,58 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self'">
 <title>ManyUI-rs: describe an interaction once, present it everywhere</title>
 <meta name="description" content="ManyUI-rs is an experimental MIT Rust toolkit: one validated document, drawn by terminal, web, KMS and desktop renderers, with intents back to the application.">
-<link rel="stylesheet" href="style.css">
+<meta name="theme-color" content="#03062a">
+<meta property="og:title" content="ManyUI-rs — One document. Many interfaces.">
+<meta property="og:description" content="Build an interaction once in Rust and present it in a terminal, on the web, on a Linux KMS screen or in a desktop window.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://manyui-rs.github.io/">
+<meta property="og:image" content="https://manyui-rs.github.io/assets/banner.png">
+<meta property="og:image:alt" content="ManyUI-rs — One document. Many interfaces.">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="assets/manyui-avatar.svg">
+<link rel="apple-touch-icon" href="assets/manyui-github-256.png">
+<link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <header>
-  <p class="brand">ManyUI-rs</p>
-  <nav aria-label="Main">
-    <a href="#idea">Idea</a>
-    <a href="#principles">Principles</a>
-    <a href="#renderers">Renderers</a>
-    <a href="#widgets">Widgets</a>
-    <a href="#example">Example</a>
-    <a href="#repositories">Repositories</a>
-  </nav>
+  <div class="wrap bar">
+    <a class="brand" href="./"><img src="assets/manyui-on-dark.svg" width="185" height="40" alt="ManyUI-rs"></a>
+    <nav aria-label="Main">
+      <a href="#idea">Idea</a>
+      <a href="#principles">Principles</a>
+      <a href="#renderers">Renderers</a>
+      <a href="#widgets">Widgets</a>
+      <a href="#example">Example</a>
+      <a href="#repositories">Repositories</a>
+    </nav>
+  </div>
 </header>
 <main id="main">
 <section class="hero">
-  <h1>Describe an interaction once, present it in every interface.</h1>
-  <p>ManyUI-rs is an experimental Rust toolkit. An application builds a <em>document</em>, and renderers draw it in a terminal, a line console, a web page, a Linux KMS screen or a desktop window. Every action comes back to the application as an <em>intent</em>, and the application decides.</p>
-  <p class="status">Experimental: names, API and formats are not stable, and nothing is released on crates.io yet. MIT licence.</p>
-  <p><a class="button" href="https://github.com/ManyUI-rs/manyui-rs">Source on GitHub</a> <a class="button secondary" href="https://github.com/ManyUI-rs/specification">Read the specification</a></p>
+  <div class="wrap banner">
+    <div class="intro">
+      <p class="label">Experimental Rust toolkit</p>
+      <h1>One document.<br><span>Many interfaces.</span></h1>
+      <p class="summary">Describe an interaction once in Rust. Render it in a terminal, on the web, on a Linux KMS screen or in a desktop window.</p>
+      <div class="actions">
+        <a class="button" href="https://github.com/ManyUI-rs/manyui-rs">Source on GitHub<svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 16 16 4M5 4h11v11"/></svg></a>
+        <a class="button secondary" href="https://github.com/ManyUI-rs/specification">Read the specification</a>
+      </div>
+    </div>
+    <img class="diagram" src="assets/interfaces.svg" width="560" height="440" alt="">
+  </div>
 </section>
 
 <section id="idea">
   <h2>The idea</h2>
   <ol class="flow">
-    <li><strong>The application builds a document.</strong> It is a tree of widgets with public text, validated by <code>manyui-core</code>: groups, text, warnings, fields, choices, trees and tables, text entries, instruments…</li>
-    <li><strong>A renderer draws it.</strong> The same document is drawn as numbered lines, a Ratatui screen, DOM elements, a console cell grid or antialiased pixels.</li>
-    <li><strong>The person acts.</strong> Keys, pointers and touch become intents: a choice selected, a row activated, an edit typed. Each intent carries the screen and the revision it was made on.</li>
-    <li><strong>The application decides.</strong> It checks the intent and sends a new revision of the screen. A renderer never executes an operation.</li>
+    <li><strong>Build a document</strong> The application builds a tree of widgets with public text. <code>manyui-core</code> validates the tree.</li>
+    <li><strong>Choose a renderer</strong> Each renderer draws the same document as numbered lines, terminal cells, DOM elements or antialiased pixels.</li>
+    <li><strong>Receive an intent</strong> A keystroke, click or tap returns an <em>intent</em> to the application, identifying the screen and its revision.</li>
+    <li><strong>Update the screen</strong> The application checks the intent, decides what to do and sends a new revision. The renderer never executes an operation.</li>
   </ol>
 </section>
 
@@ -110,6 +132,7 @@ cargo run -p manyui-tui --features crossterm --example pump_station</code></pre>
 
 <section id="repositories">
   <h2>Repositories</h2>
+  <p>ManyUI-rs is experimental. Names, APIs and formats may change. The crates have yet to be published on crates.io.</p>
   <ul class="repos">
     <li><a href="https://github.com/ManyUI-rs/manyui-rs">manyui-rs</a>: the Rust workspace (core, JSON, CLI, TUI, app engines, cells, gate)</li>
     <li><a href="https://github.com/ManyUI-rs/specification">specification</a>: the draft requirements and architecture notes</li>
@@ -123,7 +146,10 @@ cargo run -p manyui-tui --features crossterm --example pump_station</code></pre>
 </section>
 </main>
 <footer>
-  <p>ManyUI-rs contributors · MIT licence · <a href="https://github.com/ManyUI-rs">github.com/ManyUI-rs</a></p>
+  <div class="wrap foot">
+    <a class="brand" href="./"><img src="assets/manyui-on-dark.svg" width="185" height="40" alt="ManyUI-rs"></a>
+    <p>ManyUI-rs contributors · <a href="LICENSE">MIT licence</a> · <a href="https://github.com/ManyUI-rs">GitHub</a></p>
+  </div>
 </footer>
 </body>
 </html>

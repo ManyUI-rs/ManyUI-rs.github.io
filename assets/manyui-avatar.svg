@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 128 128" role="img" aria-labelledby="manyui-title">
+  <title id="manyui-title">ManyUI-rs</title>
+  <rect width="128" height="128" fill="#03062A"/>
+  <path fill="#FF5100" d="M20 32H40V84L20 98Z"/>
+  <path fill="#FFA347" d="M40 32L64 58V86L40 60Z"/>
+  <path fill="#23F3DA" d="M64 58L88 32V60L64 86Z"/>
+  <path fill="#096AFF" d="M88 32H108V98L88 84Z"/>
+</svg>

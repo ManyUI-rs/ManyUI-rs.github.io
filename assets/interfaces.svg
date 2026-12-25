@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 440" width="560" height="440" fill="none">
+  <title>One document, many interfaces</title>
+  <defs>
+    <pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse">
+      <circle cx="11" cy="11" r="1" fill="#809cff" opacity=".37"/>
+    </pattern>
+    <radialGradient id="fade">
+      <stop offset=".63" stop-color="white"/>
+      <stop offset="1" stop-color="white" stop-opacity="0"/>
+    </radialGradient>
+    <mask id="grid"><ellipse cx="280" cy="220" rx="322" ry="240" fill="url(#fade)"/></mask>
+    <linearGradient id="pane" x2=".3" y2="1">
+      <stop stop-color="#172451"/>
+      <stop offset="1" stop-color="#091037"/>
+    </linearGradient>
+    <path id="cross" d="M-5 0H5M0 -5V5" stroke="#7993dc" stroke-width="1.5"/>
+  </defs>
+
+  <path fill="url(#dots)" mask="url(#grid)" d="M0 0H560V440H0Z"/>
+  <g opacity=".65">
+    <use href="#cross" x="55" y="209"/>
+    <use href="#cross" x="231" y="55"/>
+    <use href="#cross" x="495" y="231"/>
+    <use href="#cross" x="341" y="385"/>
+  </g>
+
+  <!-- Four routes, one for each fold of the mark. -->
+  <g stroke-width="2" stroke-linejoin="round">
+    <path d="M120 144V171L153 204H192" stroke="#ff6c30"/>
+    <path d="M165 332H191L251 272V226" stroke="#ffa347"/>
+    <path d="M385 107H360L309 158V180" stroke="#23f3da"/>
+    <path d="M368 238H407L440 271V311" stroke="#3084ff"/>
+    <g fill="#090e36">
+      <circle cx="153" cy="204" r="4" stroke="#ff6c30"/>
+      <circle cx="191" cy="332" r="4" stroke="#ffa347"/>
+      <circle cx="360" cy="107" r="4" stroke="#23f3da"/>
+      <circle cx="407" cy="238" r="4" stroke="#3084ff"/>
+    </g>
+  </g>
+  <!-- ManyUI-rs symbol, centred on the drawing. -->
+  <g transform="translate(152 90) scale(2)">
+    <path fill="#FF5100" d="M20 32H40V84L20 98Z"/>
+    <path fill="#FFA347" d="M40 32L64 58V86L40 60Z"/>
+    <path fill="#23F3DA" d="M64 58L88 32V60L64 86Z"/>
+    <path fill="#096AFF" d="M88 32H108V98L88 84Z"/>
+  </g>
+  <g stroke-linecap="round" stroke-linejoin="round">
+    <!-- Terminal -->
+    <g transform="translate(42 46)">
+      <rect x="0" y="0" width="137" height="98" rx="11" fill="url(#pane)" stroke="#ff713b" stroke-width="1.7"/>
+      <path d="M1 25H136" stroke="#ff713b" opacity=".58"/>
+      <path d="M15 13h.1m9 0h.1m9 0h.1" stroke="#ff854d" stroke-width="5"/>
+      <path d="M19 46l12 10-12 10M41 66h17" stroke="#ff7839" stroke-width="5"/>
+      <path d="M19 81h60m10 0h12" stroke="#51628d" stroke-width="4"/>
+    </g>
+    <!-- Web page -->
+    <g transform="translate(385 43)">
+      <rect width="145" height="107" rx="11" fill="url(#pane)" stroke="#23f3da" stroke-width="1.7"/>
+      <path d="M1 25H144" stroke="#23f3da" opacity=".55"/>
+      <path d="M14 13h.1m9 0h.1m9 0h.1" stroke="#23f3da" stroke-width="5"/>
+      <path d="M68 13h60" stroke="#425d84" stroke-width="6"/>
+      <rect x="14" y="39" width="47" height="54" rx="4" fill="#17435d"/>
+      <path d="M20 83l13-16 7 8 6-7 10 15Z" fill="#23f3da"/>
+      <circle cx="45" cy="53" r="4.5" fill="#23f3da"/>
+      <path d="M76 43h46" stroke="#a9f8f2" stroke-width="6"/>
+      <path d="M76 57h52M76 67h38" stroke="#748db5" stroke-width="4"/>
+      <rect x="74" y="81" width="33" height="11" rx="3" fill="#23f3da"/>
+    </g>
+    <!-- Text interface -->
+    <g transform="translate(29 282)">
+      <rect width="136" height="102" rx="11" fill="url(#pane)" stroke="#ffa347" stroke-width="1.7"/>
+      <path d="M17 18h59" stroke="#ffbd79" stroke-width="6"/>
+      <path d="M19 38h3m12 0h60M19 84h3m12 0h72" stroke="#96a5c9" stroke-width="4"/>
+      <rect x="12" y="50" width="112" height="22" rx="4" fill="#ffa347"/>
+      <path d="M20 57l4 4-4 4M34 61h51" stroke="#131538" stroke-width="3.5"/>
+    </g>
+    <!-- Desktop -->
+    <g transform="translate(380 296)">
+      <rect width="137" height="83" rx="9" fill="url(#pane)" stroke="#438dff" stroke-width="2"/>
+      <path d="M69 84v13M46 98h46" stroke="#438dff" stroke-width="3"/>
+      <g fill="#367ffe">
+        <rect x="15" y="15" width="29" height="53" rx="3" opacity=".45"/>
+        <rect x="54" y="15" width="66" height="22" rx="3"/>
+        <rect x="54" y="46" width="30" height="22" rx="3" opacity=".65"/>
+        <rect x="91" y="46" width="29" height="22" rx="3" opacity=".65"/>
+      </g>
+      <path d="M106 48l36 24-17 2-8 15Z" fill="#e1edff" stroke="#080f36" stroke-width="3"/>
+    </g>
+  </g>
+</svg>
