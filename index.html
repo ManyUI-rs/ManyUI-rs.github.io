@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self'">
+<title>ManyUI-rs: describe an interaction once, present it everywhere</title>
+<meta name="description" content="ManyUI-rs is an experimental MIT Rust toolkit: one validated document, drawn by terminal, web, KMS and desktop renderers, with intents back to the application.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header>
+  <p class="brand">ManyUI-rs</p>
+  <nav aria-label="Main">
+    <a href="#idea">Idea</a>
+    <a href="#principles">Principles</a>
+    <a href="#renderers">Renderers</a>
+    <a href="#widgets">Widgets</a>
+    <a href="#example">Example</a>
+    <a href="#repositories">Repositories</a>
+  </nav>
+</header>
+<main id="main">
+<section class="hero">
+  <h1>Describe an interaction once, present it in every interface.</h1>
+  <p>ManyUI-rs is an experimental Rust toolkit. An application builds a <em>document</em>, and renderers draw it in a terminal, a line console, a web page, a Linux KMS screen or a desktop window. Every action comes back to the application as an <em>intent</em>, and the application decides.</p>
+  <p class="status">Experimental: names, API and formats are not stable, and nothing is released on crates.io yet. MIT licence.</p>
+  <p><a class="button" href="https://github.com/ManyUI-rs/manyui-rs">Source on GitHub</a> <a class="button secondary" href="https://github.com/ManyUI-rs/specification">Read the specification</a></p>
+</section>
+
+<section id="idea">
+  <h2>The idea</h2>
+  <ol class="flow">
+    <li><strong>The application builds a document.</strong> It is a tree of widgets with public text, validated by <code>manyui-core</code>: groups, text, warnings, fields, choices, trees and tables, text entries, instruments…</li>
+    <li><strong>A renderer draws it.</strong> The same document is drawn as numbered lines, a Ratatui screen, DOM elements, a console cell grid or antialiased pixels.</li>
+    <li><strong>The person acts.</strong> Keys, pointers and touch become intents: a choice selected, a row activated, an edit typed. Each intent carries the screen and the revision it was made on.</li>
+    <li><strong>The application decides.</strong> It checks the intent and sends a new revision of the screen. A renderer never executes an operation.</li>
+  </ol>
+</section>
+
+<section id="principles">
+  <h2>Principles</h2>
+  <ul class="cards">
+    <li><h3>The host owns the state</h3><p>Values, expansion, focus requests and the text of an entry all live in the application. A renderer keeps no copy that could drift, and stale intents are refused.</p></li>
+    <li><h3>Accessible by construction</h3><p>Every widget has a text equivalent and colour is never the only cue. Everything is reachable by keyboard, touch targets are at least 44 px, and the graphical renderers expose an accessibility tree (ARIA, AccessKit).</p></li>
+    <li><h3>Safe text</h3><p>Text is public by default. Untrusted text such as logs or notes is marked, escaped visibly and kept apart: it never becomes an action or a terminal escape sequence. Secrets never enter a document.</p></li>
+    <li><h3>One core, no I/O</h3><p><code>manyui-core</code> has no I/O, no toolkit and no network. It compiles to WebAssembly, so the browser validates documents with the same code as the terminal.</p></li>
+    <li><h3>Width classes, not devices</h3><p>A document does not vary by device. Each renderer fits it to its width class (compact, medium, expanded), from 320 px phones to wide screens, and to 80 × 24 terminals.</p></li>
+    <li><h3>Permissive only</h3><p>MIT, with a permissive dependency tree. Copyleft code is never a dependency.</p></li>
+  </ul>
+</section>
+
+<section id="renderers">
+  <h2>Renderers</h2>
+  <table>
+    <caption>Where a document can be drawn today</caption>
+    <thead><tr><th scope="col">Renderer</th><th scope="col">Crate or repository</th><th scope="col">State</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">Line console</th><td><code>manyui-cli</code></td><td>Numbered choices and explicit choice IDs; refuses control characters</td></tr>
+      <tr><th scope="row">Terminal</th><td><code>manyui-tui</code> (Ratatui)</td><td>Paged documents, focus zones, trees and tables, text entry with a hardware cursor for screen readers</td></tr>
+      <tr><th scope="row">Text console cells</th><td><code>manyui-cells</code></td><td>Bitmap cell grids for consoles without a terminal emulator</td></tr>
+      <tr><th scope="row">Web page</th><td><a href="https://github.com/ManyUI-rs/web">web</a></td><td>A WebAssembly engine and a DOM component, with treemaps in SVG and an ARIA grid as their equivalent; packages pinned by revision with a SHA-256 manifest</td></tr>
+      <tr><th scope="row">Web terminal</th><td><a href="https://github.com/ManyUI-rs/webterminal">webterminal</a></td><td>The console profile drawn as cells in a page; not remote access</td></tr>
+      <tr><th scope="row">Linux KMS</th><td><a href="https://github.com/ManyUI-rs/manyui-raster">manyui-raster</a>, <a href="https://github.com/ManyUI-rs/manyui-kms">manyui-kms</a></td><td>Antialiased pixels with Noto Sans, shaped by swash, in light or dark</td></tr>
+      <tr><th scope="row">Desktop</th><td><a href="https://github.com/ManyUI-rs/gui-desktop">gui-desktop</a></td><td>winit, softbuffer and AccessKit on Wayland and X11, using the same raster renderer</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section id="widgets">
+  <h2>Widgets</h2>
+  <dl class="widgets">
+    <dt>Structure and text</dt><dd>Group, Text, Muted, Warning, Field, Check, Status, Link</dd>
+    <dt>Choices</dt><dd>Choice, with an optional footer kept visible</dd>
+    <dt>Progress</dt><dd>Progress, Step, Elapsed</dd>
+    <dt>Collections</dt><dd>Tree and Table, windowed up to 4,096 rows of a longer list; Tiles (a treemap with an accessible equivalent); Filter and Pager</dd>
+    <dt>Input</dt><dd>Text entry (the host owns the value and applies relative edits); secret entry (only the count of characters typed); a drawing area for pen input</dd>
+    <dt>Untrusted text</dt><dd>Untrusted lines and untrusted columns, escaped the same way in every renderer</dd>
+    <dt>Instruments</dt><dd>Gauges, meters, tanks, LEDs, stack lights, KPI tiles… from <a href="https://github.com/AnywidgetInstruments">anywidget-instruments</a>, display only, with a text equivalent given by the host</dd>
+  </dl>
+</section>
+
+<section id="example">
+  <h2>Example</h2>
+  <p>A screen with an instruction and two choices, built once:</p>
+<pre><code>use manyui_core::{Choice, Document, Widget};
+
+let document = Document::new(
+    "confirm".into(),
+    "Apply the set point".into(),
+    Widget::Group {
+        id: "root".into(),
+        label: String::new(),
+        children: vec![
+            Widget::Text { id: "intro".into(), text: "The tank fills up to 85 %.".into() },
+            Widget::Choice(Choice { id: "apply".into(), label: "Apply".into(), enabled: true }),
+            Widget::Choice(Choice { id: "cancel".into(), label: "Cancel".into(), enabled: true }),
+        ],
+    },
+)?;</code></pre>
+  <p>Draw it with <code>manyui-cli</code>, <code>manyui-tui</code>, the web component or the raster renderer. Selecting “Apply” gives the application an intent naming the screen and the choice <code>apply</code>; it is the application that applies the set point.</p>
+  <p>Try the examples:</p>
+<pre><code>git clone https://github.com/ManyUI-rs/manyui-rs
+cd manyui-rs
+cargo run -p manyui-cli --example tree
+cargo run -p manyui-tui --features crossterm --example paged_document
+cargo run -p manyui-tui --features crossterm --example pump_station</code></pre>
+</section>
+
+<section id="repositories">
+  <h2>Repositories</h2>
+  <ul class="repos">
+    <li><a href="https://github.com/ManyUI-rs/manyui-rs">manyui-rs</a>: the Rust workspace (core, JSON, CLI, TUI, app engines, cells, gate)</li>
+    <li><a href="https://github.com/ManyUI-rs/specification">specification</a>: the draft requirements and architecture notes</li>
+    <li><a href="https://github.com/ManyUI-rs/manyui-raster">manyui-raster</a>: the pixel renderer</li>
+    <li><a href="https://github.com/ManyUI-rs/gui-desktop">gui-desktop</a>: the desktop backend</li>
+    <li><a href="https://github.com/ManyUI-rs/manyui-kms">manyui-kms</a>: the KMS platform</li>
+    <li><a href="https://github.com/ManyUI-rs/web">web</a> and <a href="https://github.com/ManyUI-rs/webterminal">webterminal</a>: the browser adapters</li>
+    <li><a href="https://github.com/ManyUI-rs/console">console</a>, <a href="https://github.com/ManyUI-rs/core">core</a>, <a href="https://github.com/ManyUI-rs/tui">tui</a>, <a href="https://github.com/ManyUI-rs/nixos">nixos</a>: documentation-only starting points</li>
+  </ul>
+  <p>ManyUI-rs is inspired by the separation of models and renderers in <a href="https://github.com/JuliaTryIt/ManyUI.jl">ManyUI.jl</a>; it claims no API compatibility.</p>
+</section>
+</main>
+<footer>
+  <p>ManyUI-rs contributors · MIT licence · <a href="https://github.com/ManyUI-rs">github.com/ManyUI-rs</a></p>
+</footer>
+</body>
+</html>
