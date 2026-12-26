@@ -311,9 +311,11 @@ button.small { min-height: 44px; padding: .25rem .75rem; font-size: .9rem; }
 .view[data-stale="true"] .lines { opacity: .55; }
 
 /* The web terminal view (step 4c): the component's grid at a fixed size,
-   in its own font, scrolled when wider than the column. Dark is the Linux
-   console's VGA palette, the component's default; light swaps the
-   default foreground and background, as a light terminal does (PG-05). */
+   in its own font. By default the page fits it to the column, as many
+   cells as fit its width (webterminal.ts); a larger preset scrolls in the
+   column, never the page. Dark is the Linux console's VGA palette, the
+   component's default; light swaps the default foreground and background,
+   as a light terminal does (PG-05). */
 .terminal-host {
   display: inline-block;
   position: relative;
