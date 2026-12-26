@@ -30,7 +30,7 @@
 
 use manyui_core::Document;
 use manyui_json::JsonError;
-use manyui_template::{ParamType, Template, TemplateError, Values};
+use manyui_template::{ParamType, Template, TemplateError};
 use serde::Deserialize;
 use serde_json::{json, Map, Value};
 
