@@ -1,0 +1,8 @@
+# SPDX-FileCopyrightText: 2026 ManyUI-rs contributors
+# SPDX-License-Identifier: MIT
+
+# The raster module builds into engine/target/raster/, under the page
+# engine's target directory, which the repository already ignores, so
+# that no build output of this crate can be added by mistake.
+[build]
+target-dir = "../engine/target/raster"

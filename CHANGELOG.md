@@ -21,6 +21,27 @@ All notable changes to the site are listed here. The format follows
   an instrument keeps its text equivalent, and the page announces why.
   `verify-playground.py` reads the package's new manifest layout (size
   before SHA-256) and checks its subdirectories too.
+- The playground's step 4b (MUI-067): the Raster tab, the document drawn
+  by manyui-raster into a canvas, in a module of its own fetched only
+  when the tab is first opened (PG-32); the KMS sizes with their scale
+  and a custom size (PG-04), the light and dark schemes (PG-05), and
+  characters without a glyph refused, the KMS preset and the default, or
+  replaced (PG-07); keys and pointer presses through the gate, as on KMS,
+  with text entry edits hosted through the edited values (PG-03); the
+  frame's accessibility tree mirrored below the canvas (PG-35); the
+  embedded fonts' OFL notices and the BSD notices of tiny-skia and
+  arrayref in the footer (PG-33).
+- The raster module, `engine-raster/`: manyui-raster at `402cd52`
+  (merged into manyui-raster main from `pin-e0798cd`), manyui-core and manyui-json at manyui-rs
+  `e0798cd`, without the `private` feature (PG-14), compiled to
+  WebAssembly, with its native tests; its exports `raster_draw`,
+  `raster_key`, `raster_pointer`, `raster_notices`, `raster_pixels` and
+  `raster_pixels_len`.
+- The build compares two builds of the raster module, checks its exports
+  and holds it to PG-32's 1.5 MiB with brotli (raised from 1 MiB: the module measured 1.18 MiB, most of it the embedded fonts); the manifest gives both
+  modules' budgets and the manyui-raster revision, and
+  `verify-playground.py` requires both modules. The browser check covers
+  the Raster tab.
 - The playground's step 4a (MUI-067): the page acts as the host of the
   text entries it draws, with the edited values in an overlay next to
   the Values tab and Reset (PG-03, PG-13); Share, with the template and

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 ManyUI-rs contributors
 // SPDX-License-Identifier: MIT
 //
-// The playground in headless Chromium (MUI-067, step 4a), for the build
+// The playground in headless Chromium (MUI-067, steps 4a and 4b), for the build
 // machine. It serves the repository as the site serves it, with no header
 // of its own, so that the page's meta content security policy is the one
 // in force (PG-10), opens /playground/ over the DevTools protocol, and
@@ -22,6 +22,16 @@
 // - the instruments example's tank, gauge and LED are drawn by the
 //   anywidget-instruments library, not as their text, under the page's
 //   policy, which allows no inline style (MUI-056);
+// - the Raster tab (step 4b): its module is fetched only when the tab is
+//   opened (PG-32); it draws a canvas that is not blank, labelled as an
+//   image, with its accessibility tree mirrored (PG-35); Tab moves the
+//   focus through the gate; typing in a text entry goes through the edited
+//   values (PG-03); a click on OK, converted from CSS to frame pixels,
+//   gives the choice's intent; the scheme and a KMS size redraw (PG-04,
+//   PG-05); the KMS preset refuses a character without a glyph by script
+//   and offset, keeping the last frame out of date, and Replace draws it
+//   (PG-07); a secret entry's characters typed there reach no pane
+//   (PG-13); the fonts' OFL notices are shown (PG-33);
 // - no content security policy violation, and no exception.
 //
 // No dependency: node's http server, WebSocket and zlib. It needs the
@@ -347,6 +357,107 @@ async function main() {
     );
     check("the library adds no style element", await page(`document.querySelectorAll("style").length === 0`));
     check("they are drawn under the page's policy", (await csp()).length === 0, JSON.stringify(await csp()));
+    // The Raster tab (step 4b, PG-32, PG-03, PG-05, PG-07, PG-13, PG-35).
+    await open(base);
+    check("the page starts again for the raster checks", await until(READY, 20_000), await text("boot"));
+    const rasterFetched = `performance.getEntriesByType("resource").some((e) => e.name.endsWith("/manyui_playground_raster.wasm"))`;
+    check("the raster module is not fetched with the page", !(await page(rasterFetched)));
+    await click("#tab-raster");
+    check("opening the Raster tab fetches its module", await until(rasterFetched, 20_000));
+    check(
+      "the raster view draws a frame",
+      await until(`!document.getElementById("raster-canvas").hidden && document.getElementById("raster-status").hidden`, 30_000),
+      `${await text("raster-status")} ${await text("raster-error")}`,
+    );
+    /** Distinct colours over a grid of the canvas's pixels. */
+    const colours = () =>
+      page(`(() => {
+        const c = document.getElementById("raster-canvas");
+        const data = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
+        const seen = new Set();
+        for (let y = 0; y < c.height; y += 7) for (let x = 0; x < c.width; x += 7) {
+          const i = (y * c.width + x) * 4;
+          seen.add((data[i] << 16) | (data[i + 1] << 8) | data[i + 2]);
+        }
+        return seen.size;
+      })()`);
+    check("the canvas is not blank", (await colours()) > 2, String(await colours()));
+    check(
+      "the canvas is labelled as an image",
+      await page(`(() => { const c = document.getElementById("raster-canvas"); return c.getAttribute("role") === "img" && !!c.getAttribute("aria-label"); })()`),
+    );
+    check(
+      "its accessibility tree is mirrored",
+      await until(`document.querySelectorAll("#raster-tree li").length > 3 && document.getElementById("raster-tree").textContent.includes("Text entry: Device name")`),
+      await text("raster-tree"),
+    );
+    const focused = () => page(`document.querySelector('#raster-tree [aria-current="true"]')?.dataset.key ?? ""`);
+    const rasterKey = (name, shift = false) =>
+      page(`(() => { const s = document.getElementById("raster-stage"); s.focus(); return s.dispatchEvent(new KeyboardEvent("keydown", { key: ${JSON.stringify(name)}, shiftKey: ${shift}, bubbles: true, cancelable: true })); })()`);
+    check("the focus starts in the first text entry", (await focused()) === "widget:device-name", await focused());
+    await rasterKey("Tab");
+    check("Tab moves the focus, as on KMS", await until(`document.querySelector('#raster-tree [aria-current="true"]')?.dataset.key === "widget:time-server"`), await focused());
+    await rasterKey("Tab", true);
+    await until(`document.querySelector('#raster-tree [aria-current="true"]')?.dataset.key === "widget:device-name"`);
+    await rasterKey("z");
+    check(
+      "typing in a text entry goes through the edited values",
+      await until(`document.getElementById("overlay-list").textContent.includes('"node-az"')`),
+      await text("overlay-list"),
+    );
+    check("the raster view draws the edited value", await until(`document.getElementById("raster-tree").textContent.includes("node-az")`), await text("raster-tree"));
+    check("the edit is in the intents pane", (await page(`document.querySelector("#intents li pre")?.textContent ?? ""`)).includes('"insert": "z"'));
+    // A click on OK, at its place in frame pixels, converted to CSS pixels.
+    const clickNode = (key) =>
+      page(`(() => {
+        const node = document.querySelector('#raster-tree li[data-key=${JSON.stringify(key)}]');
+        const c = document.getElementById("raster-canvas");
+        if (!node || !node.dataset.bounds) return false;
+        const [x, y, w, h] = node.dataset.bounds.split(",").map(Number);
+        const r = c.getBoundingClientRect();
+        const at = { clientX: r.left + (x + w / 2) * r.width / c.width, clientY: r.top + (y + h / 2) * r.height / c.height, button: 0, isPrimary: true, bubbles: true, cancelable: true };
+        c.dispatchEvent(new PointerEvent("pointerdown", at));
+        c.dispatchEvent(new PointerEvent("pointerup", at));
+        return true;
+      })()`);
+    const before = await page(`document.querySelectorAll("#intents li").length`);
+    check("OK is drawn, with its place", await clickNode("manyui.ok"));
+    check(
+      "a click on OK gives the choice's intent",
+      await until(`document.querySelectorAll("#intents li").length > ${before} && (document.querySelector("#intents li pre")?.textContent ?? "").includes('"type": "choice"')`),
+      await text("intents"),
+    );
+    // The scheme (PG-05).
+    const corner = () => page(`Array.from(document.getElementById("raster-canvas").getContext("2d").getImageData(1, 1, 1, 1).data).join(",")`);
+    const light = await corner();
+    const other = (await page(`document.querySelector('input[name="raster-scheme"]:checked')?.value`)) === "dark" ? "light" : "dark";
+    await click(`input[name="raster-scheme"][value="${other}"]`);
+    check("the scheme switch draws the other scheme", await until(`Array.from(document.getElementById("raster-canvas").getContext("2d").getImageData(1, 1, 1, 1).data).join(",") !== ${JSON.stringify(light)}`), await corner());
+    // A size (PG-04): the scale shown is the module's.
+    await page(`(() => { const s = document.getElementById("raster-size"); s.value = "1920x1080"; s.dispatchEvent(new Event("change", { bubbles: true })); })()`);
+    check("a KMS size draws at its size and scale", await until(`document.getElementById("raster-canvas").width === 1920 && document.getElementById("raster-scale").textContent.includes("5 quarters")`), await text("raster-scale"));
+    // Missing glyphs (PG-07): the KMS preset refuses, Replace draws.
+    check("the KMS preset is the default", (await page(`document.querySelector('input[name="raster-missing"]:checked')?.value`)) === "refuse");
+    await openExample("Disk confirmation (CJK variant)");
+    check(
+      "a character without a glyph is refused, by script and offset",
+      await until(`!document.getElementById("raster-error").hidden && /missing glyph|glyph/.test(document.getElementById("raster-error").textContent) && document.getElementById("raster-error").textContent.includes("script Han")`, 15_000),
+      await text("raster-error"),
+    );
+    check("the last frame stays, marked out of date", await page(`document.getElementById("raster-stage").dataset.stale === "true" && !document.getElementById("raster-canvas").hidden`));
+    await click('input[name="raster-missing"][value="replace"]');
+    check("Replace draws it", await until(`document.getElementById("raster-error").hidden && document.getElementById("raster-stage").dataset.stale === "false"`), await text("raster-error"));
+    // Secret entries (PG-13): typed into the raster view, nothing reaches the page.
+    await openExample("Notes unlock");
+    await until(`document.getElementById("raster-tree").textContent.includes("Masked field")`);
+    for (const c of secret) await rasterKey(c);
+    await rasterKey("Tab");
+    for (const c of secret) await rasterKey(c);
+    await sleep(800);
+    check("secret characters typed in the raster view reach no pane", !(await text("intents")).includes("Zq9") && !(await text("overlay-list")).includes("Zq9") && !(await text("raster-tree")).includes("Zq9"));
+    // The fonts' notices (PG-33).
+    await page(`(() => { const d = document.getElementById("font-notices"); d.open = true; d.dispatchEvent(new Event("toggle")); })()`);
+    check("the fonts' OFL notices are shown", await until(`document.getElementById("font-notices-list").textContent.includes("Noto Sans Hebrew") && /Open Font License/i.test(document.getElementById("font-notices-list").textContent)`), await text("font-notices-list"));
 
     const violations = await csp();
     check("no content security policy violation", violations.length === 0 && !problems.some((p) => p.startsWith("CSP")), JSON.stringify([...violations, ...problems]));

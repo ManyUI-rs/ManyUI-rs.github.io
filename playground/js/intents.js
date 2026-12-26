@@ -33,6 +33,18 @@ export class IntentsPane {
       note.hidden = text === "";
     };
   }
+  note(text) {
+    const item = document.createElement("li");
+    const note = document.createElement("p");
+    note.className = "note";
+    note.textContent = text;
+    item.append(note);
+    this.#list.prepend(item);
+    while (this.#list.childElementCount > KEEP) {
+      this.#list.lastElementChild?.remove();
+    }
+    this.#empty.hidden = true;
+  }
   clear() {
     this.#list.replaceChildren();
     this.#empty.hidden = false;

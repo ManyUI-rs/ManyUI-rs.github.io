@@ -3,14 +3,15 @@
 
 // The playground (MUI-067): a template and its values on the left,
 // checked and filled by the page engine, and the document drawn on the
-// right, by the web component (Web), as lines by manyui-cli (Line mode) or
-// as JSON. The page acts as a host that shows every intent and executes
+// right, by the web component (Web), by manyui-raster (Raster), as lines by
+// manyui-cli (Line mode) or as JSON. The page acts as a host that shows every intent and executes
 // none, but for the edits of text entries, which it applies to an overlay
 // over the values, as a product applies them to its own (PG-03).
 //
 // Everything is fetched from the site itself, by URLs relative to this
 // module, so that the page works under any base path (GitHub Pages serves
-// it at /playground/): the two modules and the gallery (PG-10).
+// it at /playground/): the modules and the gallery (PG-10). The raster
+// module is fetched only when its tab is first opened (PG-32).
 
 import { init } from "../vendor/web/engine.js";
 import type { Event as Intent, Refusal } from "../vendor/web/engine.js";
@@ -20,6 +21,7 @@ import { Filler } from "./filler.js";
 import type { EntryOutcome, FillError, Overlay, Parameter } from "./filler.js";
 import { IntentsPane } from "./intents.js";
 import { pretty } from "./pretty.js";
+import { RasterView } from "./raster.js";
 import { decodeShare, encodeShare, PREFIX, ShareError } from "./share.js";
 import { Tabs } from "./tabs.js";
 
@@ -40,6 +42,9 @@ const INSTRUMENTS = {
 };
 /** The page engine, built by scripts/build-playground.sh. */
 const ENGINE_MODULE = new URL("../wasm/manyui_playground.wasm", import.meta.url);
+/** The raster module, built by scripts/build-playground.sh, loaded on
+ * demand (PG-32). */
+const RASTER_MODULE = new URL("../wasm/manyui_playground_raster.wasm", import.meta.url);
 const GALLERY = new URL("../gallery/", import.meta.url);
 /** The example opened first. */
 const FIRST_EXAMPLE = "settings";
@@ -200,18 +205,22 @@ async function start(): Promise<void> {
 
   const sourceTabs = new Tabs(element("source-tabs", HTMLElement));
 
+  /** An event of the Web or Raster view: shown, and an edit of a text
+   * entry hosted by the page (PG-03). */
+  const received = (event: Intent) => {
+    const note = intents.add(event);
+    if (event.type === "entry") {
+      void serial(() => hostEntry(event, note));
+    }
+  };
+
   const web = mount(webHost, {
     manyui,
     labels: { ...LABELS },
     // Links are shown, never followed (PG-11): no external origin.
     externalOrigins: [],
     instruments: INSTRUMENTS,
-    onIntent: (event: Intent) => {
-      const note = intents.add(event);
-      if (event.type === "entry") {
-        void serial(() => hostEntry(event, note));
-      }
-    },
+    onIntent: received,
     // A defensive path: the page engine checks every document with the
     // same manyui-core first, so a refusal here means the two disagree
     // (the build machine's check never saw one fire).
@@ -230,6 +239,28 @@ async function start(): Promise<void> {
 
   // Line mode's order (PG-23): logical with isolates, or visual.
   let logical = true;
+
+  // The Raster view (step 4b): its module is loaded when its tab is first
+  // opened, or its fonts' notices asked for (PG-32, PG-33).
+  const raster = new RasterView(
+    RASTER_MODULE,
+    { onIntent: received, onNote: (text) => intents.note(text), say },
+    {
+      panel: element("panel-raster", HTMLElement),
+      stage: element("raster-stage", HTMLElement),
+      canvas: element("raster-canvas", HTMLCanvasElement),
+      status: element("raster-status", HTMLElement),
+      error: element("raster-error", HTMLElement),
+      scale: element("raster-scale", HTMLElement),
+      size: element("raster-size", HTMLSelectElement),
+      custom: element("raster-custom", HTMLElement),
+      width: element("raster-width", HTMLInputElement),
+      height: element("raster-height", HTMLInputElement),
+      tree: element("raster-tree", HTMLElement),
+      notices: element("font-notices", HTMLDetailsElement),
+      noticesList: element("font-notices-list", HTMLElement),
+    },
+  );
 
   const views: Record<string, View> = {
     "tab-web": {
@@ -258,13 +289,18 @@ async function start(): Promise<void> {
         });
       },
     },
+    "tab-raster": {
+      draw(document) {
+        raster.draw(document);
+      },
+    },
     "tab-json": {
       draw(document) {
         jsonCode.textContent = pretty(document);
       },
     },
-    // Step 4 adds the Web terminal and Raster views here, each loading its
-    // module when its tab is first opened (PG-32).
+    // Step 4c adds the Web terminal view here, loading its module when its
+    // tab is first opened (PG-32).
   };
   /** The document each view last drew. */
   const drawn = new Map<string, string>();
