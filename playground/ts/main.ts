@@ -30,7 +30,7 @@ import { decodeShare, encodeShare, PREFIX, ShareError } from "./share.js";
 import { Tabs } from "./tabs.js";
 
 /** The vendored web package's module (playground/vendor/web/README.md). */
-const WEB_PACKAGE = "manyui_web-f82c81c0c28d-core-ebb59d91b0ab.wasm";
+const WEB_PACKAGE = "manyui_web-94bdf0e03108-core-ebb59d91b0ab.wasm";
 const WEB_MODULE = new URL(`../vendor/web/${WEB_PACKAGE}`, import.meta.url);
 /**
  * The anywidget-instruments-industrial bundle the web package ships in its

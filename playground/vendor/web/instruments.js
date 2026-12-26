@@ -269,6 +269,11 @@ export class InstrumentHost {
     this.#drop(widget.id);
     return this.#start(widget, traits, contract, this.#definition);
   }
+  restyle() {
+    for (const view of this.#views.values())
+      view.close();
+    this.#views.clear();
+  }
   clear() {
     for (const view of this.#views.values())
       view.close();

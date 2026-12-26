@@ -57,7 +57,14 @@ class MountedComponent {
   #refocus = new Map;
   #carets = new Map;
   #instruments = null;
-  constructor(element, { manyui, onIntent, onSize, onError, labels, activateOn = "double", externalOrigins = [], showTitle = true, density = "normal", instruments } = {}) {
+  #scheme = "inherit";
+  #media = null;
+  #restyle = false;
+  #onMedia = () => {
+    if (this.#mounted)
+      this.#applyScheme();
+  };
+  constructor(element, { manyui, onIntent, onSize, onError, labels, activateOn = "double", externalOrigins = [], showTitle = true, density = "normal", instruments, scheme = "inherit" } = {}) {
     if (!manyui) {
       throw new Error("manyui-web: mount needs the module returned by init");
     }
@@ -72,6 +79,7 @@ class MountedComponent {
     if (density !== "normal" && density !== "compact") {
       throw new Error('manyui-web: density is "normal" or "compact"');
     }
+    checkScheme(scheme);
     this.#options = { onIntent, onSize, onError, activateOn, showTitle };
     this.#origins = new Set(Array.from(externalOrigins, (origin) => new URL(origin).origin));
     if (instruments !== undefined) {
@@ -88,6 +96,9 @@ class MountedComponent {
     this.#root.className = "manyui";
     if (density === "compact")
       this.#root.dataset.density = "compact";
+    this.#scheme = scheme;
+    this.#listen();
+    this.#applyScheme();
     this.#root.addEventListener("keydown", (event) => {
       const composing = isComposing(event);
       if (composing || event.repeat && event.key === "Enter") {
@@ -146,6 +157,41 @@ class MountedComponent {
     this.#draw();
     return true;
   }
+  scheme(scheme) {
+    checkScheme(scheme);
+    if (!this.#mounted) {
+      return;
+    }
+    this.#scheme = scheme;
+    this.#listen();
+    this.#applyScheme(true);
+  }
+  #listen() {
+    const auto = this.#scheme === "auto";
+    if (auto && !this.#media) {
+      this.#media = globalThis.matchMedia?.("(prefers-color-scheme: dark)") ?? null;
+      this.#media?.addEventListener("change", this.#onMedia);
+    } else if (!auto && this.#media) {
+      this.#media.removeEventListener("change", this.#onMedia);
+      this.#media = null;
+    }
+  }
+  #applyScheme(again = false) {
+    const scheme = this.#scheme;
+    const drawn = scheme === "inherit" ? undefined : scheme === "auto" ? this.#media?.matches ? "dark" : "light" : scheme;
+    if (this.#root.dataset.scheme === drawn && !again) {
+      return;
+    }
+    if (drawn === undefined) {
+      delete this.#root.dataset.scheme;
+    } else {
+      this.#root.dataset.scheme = drawn;
+    }
+    if (this.#instruments && this.#document) {
+      this.#restyle = true;
+      this.#draw();
+    }
+  }
   unmount() {
     if (!this.#mounted) {
       return;
@@ -154,6 +200,8 @@ class MountedComponent {
     cancelAnimationFrame(this.#frame);
     cancelAnimationFrame(this.#resizeFrame);
     this.#observer.disconnect();
+    this.#media?.removeEventListener("change", this.#onMedia);
+    this.#media = null;
     this.#root.remove();
     this.#probe.remove();
     this.#instruments?.close();
@@ -245,6 +293,10 @@ class MountedComponent {
     }
     this.#deferred = false;
     this.#draws++;
+    if (this.#restyle) {
+      this.#restyle = false;
+      this.#instruments?.restyle();
+    }
     this.#drawnRevision = doc.revision;
     const focused = document.activeElement;
     const within = (focused instanceof HTMLElement || focused instanceof SVGElement) && this.#root.contains(focused) ? focused : null;
@@ -420,9 +472,9 @@ class MountedComponent {
     const style = getComputedStyle(this.#root);
     const tone = (name) => style.getPropertyValue(name).trim();
     return {
-      normal: tone("--manyui-range-normal"),
-      warning: tone("--manyui-range-warning"),
-      alarm: tone("--manyui-range-alarm")
+      normal: tone("--manyui-resolved-range-normal"),
+      warning: tone("--manyui-resolved-range-warning"),
+      alarm: tone("--manyui-resolved-range-alarm")
     };
   }
   #list(widget) {
@@ -1029,6 +1081,11 @@ function instrumentHost(element, manyui, instruments, callbacks) {
     ...callbacks
   });
 }
+function checkScheme(scheme) {
+  if (scheme !== "inherit" && scheme !== "light" && scheme !== "dark" && scheme !== "auto") {
+    throw new Error('manyui-web: scheme is "inherit", "light", "dark" or "auto"');
+  }
+}
 function closest(event, selector) {
   const target = event.target;
   return target instanceof Element ? target.closest(selector) : undefined;
@@ -1073,9 +1130,9 @@ function secretEntrySpoken(labels, { label, repeat, length }) {
 }
 function toneVar(tone) {
   if (typeof tone === "object") {
-    return `var(--manyui-tone-category-${tone.category})`;
+    return `var(--manyui-resolved-tone-category-${tone.category})`;
   }
-  return `var(--manyui-tone-${tone})`;
+  return `var(--manyui-resolved-tone-${tone})`;
 }
 function textWidth() {
   const context = document.createElement("canvas").getContext("2d");
