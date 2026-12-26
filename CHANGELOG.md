@@ -14,8 +14,8 @@ All notable changes to the site are listed here. The format follows
 
 - The playground's step 4c (MUI-067): the Web terminal tab, the document
   drawn by the `webterminal` component, `manyui-tui` in the page, so the
-  TUI's cells, from the package `manyui-webterminal-358dcda27103`
-  (webterminal `358dcda`, manyui-rs `e0798cd`) vendored in
+  TUI's cells, from the package `manyui-webterminal-a041f166c4a1`
+  (webterminal `a041f16`, manyui-rs `e0798cd`) vendored in
   `playground/vendor/webterminal/`, fetched only when the tab is first
   opened (PG-32). A fixed grid of 80 × 24, 80 × 25, 100 × 30 or 128 × 48
   cells (PG-04) and a dark or light scheme following the page's (PG-05);

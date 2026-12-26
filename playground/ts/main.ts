@@ -50,7 +50,7 @@ const INSTRUMENTS = {
  * engine.js and terminal.js when the Web terminal tab is first opened
  * (PG-32).
  */
-const WEBTERMINAL_PACKAGE = "manyui_webterminal-358dcda27103-core-e0798cd3a236.wasm";
+const WEBTERMINAL_PACKAGE = "manyui_webterminal-a041f166c4a1-core-e0798cd3a236.wasm";
 const WEBTERMINAL = new URL("../vendor/webterminal/", import.meta.url);
 /** The page engine, built by scripts/build-playground.sh. */
 const ENGINE_MODULE = new URL("../wasm/manyui_playground.wasm", import.meta.url);
