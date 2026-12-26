@@ -302,6 +302,14 @@ async function start(): Promise<void> {
     externalOrigins: [],
     instruments: INSTRUMENTS,
     onIntent: received,
+    // OK on a screen without choices, and Back (MUI-052): no event, but an
+    // outcome a host handles itself, shown in words as the Raster view's.
+    onOutcome: (outcome) =>
+      intents.note(
+        outcome === "confirm"
+          ? "Web: OK on a screen without choices (the confirm outcome), which the host handles as its Enter. It is no manyui-intent/1 event."
+          : "Web: Back (the cancel outcome), which the host handles as its Escape: the person leaves this screen without choosing. It is no manyui-intent/1 event.",
+      ),
     // A defensive path: the page engine checks every document with the
     // same manyui-core first, so a refusal here means the two disagree
     // (the build machine's check never saw one fire).

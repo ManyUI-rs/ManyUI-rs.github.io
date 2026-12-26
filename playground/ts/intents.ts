@@ -3,8 +3,8 @@
 
 // The intents pane (PG-03): each `manyui-intent/1` event the view gives,
 // as JSON, newest first, the Web, Web terminal and Raster views alike; and,
-// in words, what the raster and terminal views give that is no event (OK's
-// confirm, Back's or Escape's cancel), which a host handles itself. Nothing
+// in words, what the views give that is no event (OK's confirm, Back's or
+// Escape's cancel), which a host handles itself. Nothing
 // is executed: the page shows what a host would receive. Only the edits of
 // text entries are acted on, by the page acting as the host (main.ts), and
 // their note says what it did.
@@ -60,8 +60,8 @@ export class IntentsPane {
   }
 
   /** Show what a view gave that is no manyui-intent/1 event, such as the
-   * raster view's OK or Back, or the web terminal's Escape, which a host
-   * handles itself. */
+   * web and raster views' OK or Back, or the web terminal's Escape, which a
+   * host handles itself. */
   note(text: string): void {
     const item = document.createElement("li");
     const note = document.createElement("p");
