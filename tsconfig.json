@@ -1,0 +1,23 @@
+// SPDX-FileCopyrightText: 2026 ManyUI-rs contributors
+// SPDX-License-Identifier: MIT
+//
+// The playground's TypeScript settings, as web's: strict, type check only
+// (`tsc -p tsconfig.json` emits nothing). Bun emits the modules
+// (scripts/build-ts.sh). The web component's types come from its
+// declarations in playground/vendor/web/. tsc and bun come from
+// nix/shell.nix; nothing is installed into the repository.
+{
+  "compilerOptions": {
+    "strict": true,
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "types": [],
+    "isolatedModules": true,
+    "verbatimModuleSyntax": true,
+    "noEmit": true,
+    "newLine": "lf"
+  },
+  "include": ["playground/ts/*.ts"]
+}
