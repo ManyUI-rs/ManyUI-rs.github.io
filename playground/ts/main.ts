@@ -34,7 +34,7 @@ import type { Simulation, SimulationHost } from "./simulation.js";
 import { Tabs } from "./tabs.js";
 
 /** The vendored web package's module (playground/vendor/web/README.md). */
-const WEB_PACKAGE = "manyui_web-bfb52ab25476-core-ebb59d91b0ab.wasm";
+const WEB_PACKAGE = "manyui_web-06da67da6a47-core-ebb59d91b0ab.wasm";
 const WEB_MODULE = new URL(`../vendor/web/${WEB_PACKAGE}`, import.meta.url);
 /**
  * The anywidget-instruments-industrial bundle the web package ships in its

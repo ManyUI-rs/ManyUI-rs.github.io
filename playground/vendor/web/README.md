@@ -5,18 +5,20 @@ SPDX-License-Identifier: MIT
 
 # The web component, vendored
 
-This directory is the package `manyui-web-bfb52ab25476` of
+This directory is the package `manyui-web-06da67da6a47` of
 [ManyUI-rs/web](https://github.com/ManyUI-rs/web), copied unchanged
 (MUI-036):
 
-- built from web main `bfb52ab254764790745b701a559acc3368c14c56` (the
-  merge of instrument-updates: an instrument drawn again when its traits
-  change, and a stack light wide enough for its labels), with manyui-core and manyui-json at
+- built from web main `06da67da6a47d38c8b18f4072aaf8a8178107e44` (the
+  merge of rtl-fixes: OK and Back, the choice OK answers marked, and
+  Enter and OK that never take an action and confirm a moved target),
+  with manyui-core and manyui-json at
   `ebb59d91b0ab3d66ae9f3dfce0bd0bab42a13c24`, by web's
   `scripts/package.sh`;
-- the same bytes as the directory `manyui-web-bfb52ab25476/` of web's
-  `packages` branch (commit `24e0f27`); its `MANIFEST.md` has the SHA-256
-  `56a37c4d7df7ed45bab99dabca3a45c97ef9be96c6119327e47c4fb943cbc5df`;
+- its `MANIFEST.md` has the SHA-256
+  `51bbb9f603bcdee2721f5f5848ed2e9bb132abd74527a06cfd4ae482bb3a8eb2`, the
+  same bytes as the directory `manyui-web-06da67da6a47/` of web's
+  `packages` branch once published there;
 - every file checked against its `MANIFEST.md` by
   `python3 -I scripts/verify-playground.py`, which the deploy workflow
   runs too.

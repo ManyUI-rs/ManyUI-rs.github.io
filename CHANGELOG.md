@@ -39,6 +39,9 @@ All notable changes to the site are listed here. The format follows
 
 ### Changed
 
+- The Web view's package is `manyui-web-06da67da6a47`, built from web
+  main `06da67d`, the merge of rtl-fixes (OK and Back, CA-03, KG-08d),
+  from `manyui-web-bfb52ab25476`.
 - The Web view follows the page's scheme (PG-05) through the web
   component's own: it is mounted with `scheme`, the page's at load, and
   the Theme control calls `scheme()`, so that the component, its
