@@ -27,7 +27,39 @@ export function readContract(json, version) {
   }
   return { ok: true, kinds };
 }
-export function instrumentTraits(widget, contract, colours) {
+const STACK_FONT = '700 10px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+let measured = null;
+function measure() {
+  if (measured)
+    return measured;
+  const context = typeof document === "undefined" ? null : document.createElement("canvas").getContext("2d");
+  if (context) {
+    context.font = STACK_FONT;
+    measured = (text) => context.measureText(text).width;
+  } else {
+    measured = (text) => [...text].length * 7;
+  }
+  return measured;
+}
+const STACK_MAX_WIDTH = 1024;
+export function stackLightSize(traits, contract, width) {
+  const size = contract.defaults.size;
+  const [w, h] = Array.isArray(size) && size.length >= 2 && size.every((n) => typeof n === "number" && n > 0) ? size : [120, 200];
+  const list = (value) => Array.isArray(value) ? value : [];
+  const tiers = Array.isArray(traits.tiers) ? list(traits.tiers) : list(contract.defaults.tiers);
+  const labels = list(traits.labels);
+  let widest = 0;
+  tiers.forEach((colour, index) => {
+    const text = labels[index];
+    const label = typeof text === "string" && text ? text : String(colour);
+    widest = Math.max(widest, 54 + width(`◐ ${label}: BLINK`));
+  });
+  if (traits.buzzer === true)
+    widest = Math.max(widest, 64 + width("♪ BUZZER"));
+  const needed = Math.ceil(widest + 8);
+  return [Math.min(STACK_MAX_WIDTH, Math.max(w, needed)), h];
+}
+export function instrumentTraits(widget, contract, colours, width = measure()) {
   const traits = { ...widget.traits };
   traits._kind = widget.kind;
   traits.label = widget.name;
@@ -36,6 +68,9 @@ export function instrumentTraits(widget, contract, colours) {
   traits._session = "";
   if (Object.hasOwn(contract.defaults, "ranges")) {
     traits.ranges = (widget.ranges ?? []).map(({ from, to, role }) => colours[role] ? { from, to, color: colours[role] } : { from, to });
+  }
+  if (widget.kind === "stacklight") {
+    traits.size = stackLightSize(traits, contract, width);
   }
   return traits;
 }
@@ -158,6 +193,19 @@ async function definitionOf(module) {
   return widget;
 }
 const thenable = (value) => (typeof value === "object" || typeof value === "function") && value !== null && typeof value.then === "function";
+function step(call, next, failed) {
+  let value;
+  try {
+    value = call();
+  } catch {
+    failed();
+    return;
+  }
+  if (thenable(value))
+    value.then(next, failed);
+  else
+    next(value);
+}
 
 class View {
   kind;
@@ -166,6 +214,8 @@ class View {
   closed = false;
   drawn = false;
   #cleanups = [];
+  #painted = null;
+  #renders = 0;
   constructor(kind, container, model) {
     this.kind = kind;
     this.container = container;
@@ -179,10 +229,35 @@ class View {
     else
       this.#cleanups.push(cleanup);
   }
+  paint(definition, failed) {
+    if (this.closed)
+      return;
+    const render = ++this.#renders;
+    this.#unpaint();
+    step(() => definition.render({ model: this.model, el: this.container }), (cleanup) => {
+      if (typeof cleanup !== "function")
+        return;
+      if (this.closed || render !== this.#renders)
+        run(cleanup);
+      else
+        this.#painted = cleanup;
+    }, () => {
+      if (render === this.#renders)
+        failed();
+    });
+  }
+  #unpaint() {
+    const cleanup = this.#painted;
+    this.#painted = null;
+    if (cleanup)
+      run(cleanup);
+    this.container.replaceChildren();
+  }
   close() {
     if (this.closed)
       return;
     this.closed = true;
+    this.#unpaint();
     for (const cleanup of this.#cleanups.reverse())
       run(cleanup);
     this.#cleanups = [];
@@ -248,7 +323,8 @@ export class InstrumentHost {
       return null;
     if (this.#state === "idle")
       this.#load();
-    if (this.#state !== "ready" || !this.#definition || this.#failed.has(widget.id))
+    const definition = this.#definition;
+    if (this.#state !== "ready" || !definition || this.#failed.has(widget.id))
       return null;
     const existing = this.#views.get(widget.id);
     const contract = this.#kinds.get(widget.kind);
@@ -263,11 +339,17 @@ export class InstrumentHost {
     }
     const traits = instrumentTraits(widget, contract, colours());
     if (existing && existing.kind === widget.kind) {
-      existing.model.update(traits);
+      if (existing.model.update(traits).length > 0) {
+        let late = false;
+        existing.paint(definition, () => this.#broken(widget.id, existing, late));
+        late = true;
+        if (existing.closed)
+          return null;
+      }
       return existing.container;
     }
     this.#drop(widget.id);
-    return this.#start(widget, traits, contract, this.#definition);
+    return this.#start(widget, traits, contract, definition);
   }
   restyle() {
     for (const view of this.#views.values())
@@ -312,39 +394,25 @@ export class InstrumentHost {
     const model = new InstrumentModel(traits, contract.defaults);
     const view = new View(widget.kind, container, model);
     this.#views.set(widget.id, view);
-    const broken = () => {
-      if (view.closed)
-        return;
-      const late = view.drawn;
-      if (this.#views.get(widget.id) === view)
-        this.#views.delete(widget.id);
-      view.close();
-      this.#fail(widget.id, "instruments.render");
-      if (late)
-        this.#options.onRedraw();
-    };
-    const step = (call, next) => {
-      let value;
-      try {
-        value = call();
-      } catch {
-        broken();
-        return;
-      }
-      if (thenable(value)) {
-        value.then((cleanup) => view.closed ? view.add(cleanup) : next(cleanup), broken);
-      } else {
-        next(value);
-      }
-    };
+    const failed = () => this.#broken(widget.id, view, view.drawn);
     step(() => definition.initialize?.({ model }), (cleanup) => {
       view.add(cleanup);
-      step(() => definition.render({ model, el: container }), (cleanup) => view.add(cleanup));
-    });
+      view.paint(definition, failed);
+    }, failed);
     if (view.closed)
       return null;
     view.drawn = true;
     return container;
+  }
+  #broken(id, view, late) {
+    if (view.closed)
+      return;
+    if (this.#views.get(id) === view)
+      this.#views.delete(id);
+    view.close();
+    this.#fail(id, "instruments.render");
+    if (late)
+      this.#options.onRedraw();
   }
   async#load() {
     this.#state = "loading";

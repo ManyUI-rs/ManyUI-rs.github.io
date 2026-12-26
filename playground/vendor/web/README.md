@@ -5,13 +5,13 @@ SPDX-License-Identifier: MIT
 
 # The web component, vendored
 
-This directory is the package `manyui-web-94bdf0e03108` of
+This directory is the package `manyui-web-bfb52ab25476` of
 [ManyUI-rs/web](https://github.com/ManyUI-rs/web), copied unchanged
 (MUI-036):
 
-- built from web main `94bdf0e031085821ceb45d19fa422716983f6728` (the
-  merge of dark-scheme: light, dark and auto schemes, "inherit" by
-  default), with manyui-core and manyui-json at
+- built from web main `bfb52ab254764790745b701a559acc3368c14c56` (the
+  merge of instrument-updates: an instrument drawn again when its traits
+  change, and a stack light wide enough for its labels), with manyui-core and manyui-json at
   `ebb59d91b0ab3d66ae9f3dfce0bd0bab42a13c24`, by web's
   `scripts/package.sh`;
 - the same bytes as the directory `manyui-web-94bdf0e03108/` of web's

@@ -1,10 +1,10 @@
-# manyui-web-94bdf0e03108
+# manyui-web-bfb52ab25476
 
 ManyUI-rs web adapter, built by scripts/package.sh (MUI-036). MIT; see LICENSE.
 
 | Source | Revision |
 |---|---|
-| ManyUI-rs/web | `94bdf0e031085821ceb45d19fa422716983f6728` |
+| ManyUI-rs/web | `bfb52ab254764790745b701a559acc3368c14c56` |
 | manyui-core, manyui-json | `ebb59d91b0ab3d66ae9f3dfce0bd0bab42a13c24` |
 | rustc | `rustc 1.100.1 (20ddd0171 2026-11-25) (built from a source tarball)` |
 | bun | `1.4.5` |
@@ -17,7 +17,7 @@ ManyUI-rs web adapter, built by scripts/package.sh (MUI-036). MIT; see LICENSE.
 
 Module size: 589015 bytes; 158988 with gzip -9; 121786 with brotli -q 11 (budget 256 KiB compressed).
 
-Load it with `init(new URL("./manyui_web-94bdf0e03108-core-ebb59d91b0ab.wasm", import.meta.url))` from engine.js, served from your own origin.
+Load it with `init(new URL("./manyui_web-bfb52ab25476-core-ebb59d91b0ab.wasm", import.meta.url))` from engine.js, served from your own origin.
 
 `instruments/` holds the anywidget-instruments-industrial bundle for `mount`'s `instruments` option: `index.js`, `index.css` and `contract.json`, under the BSD 3-Clause License (`instruments/LICENSE`, `instruments/LICENSE.anywidget-instruments`, `instruments/NOTICE`), not part of ManyUI-rs. Serve it from your own origin and pass `{module, css, contract, isolation: "page"}`.
 
@@ -30,8 +30,8 @@ Load it with `init(new URL("./manyui_web-94bdf0e03108-core-ebb59d91b0ab.wasm", i
 | `component.js` | 44704 | `654b51f4f70f0af30375a9ba9495e0953ae911544e44d9b460195805fcf2e54e` |
 | `engine.d.ts` | 6220 | `28352a478ecf05c430958436527101531bbc93a06fcf6cd7622a300fb4cdf387` |
 | `engine.js` | 2332 | `1d46a56795e12eea1e6780f1562045f13b6e891fad1487c1473fbe25f56b281a` |
-| `instruments.d.ts` | 5834 | `82507f7c9e27ad89511b28a1b073afd4e3f7052df5790d64c563aa1d3bcd54b4` |
-| `instruments.js` | 11713 | `e1a5749d1e861baa4ec2f8f5e413935aee7f8c6b741a245c4ea0c8c2b1372304` |
+| `instruments.d.ts` | 6516 | `6c7fa73421c3dd4a9b6fd1d2210bcdf05cb9dd9040a3f108f48900ce139f0524` |
+| `instruments.js` | 13927 | `d6d80b4cd773db0f528526e0f35740dc2850cddbd665e0c64d55eff41376585f` |
 | `instruments/LICENSE` | 1504 | `0db333ddd2c2dd1ee2cf7efcf8b2788bcf8d3f70f3895ae0683e0fe4aee42095` |
 | `instruments/LICENSE.anywidget-instruments` | 1504 | `0db333ddd2c2dd1ee2cf7efcf8b2788bcf8d3f70f3895ae0683e0fe4aee42095` |
 | `instruments/NOTICE` | 1263 | `10d1e5a3f8a3ed6360b57be8d511036bc0b7e0319e3bed5981ce1260d2a0fe55` |
@@ -42,4 +42,4 @@ Load it with `init(new URL("./manyui_web-94bdf0e03108-core-ebb59d91b0ab.wasm", i
 | `instruments/index.js` | 815134 | `7c71a801e9b2c606bb352ba0a61e26b90d76557820b47e0acbc21f826a304a4a` |
 | `instruments/index.js.license` | 86 | `1aa197552e613bddbab0f259c45b8237554e3ac7f30df7ff67c2b85c2e926570` |
 | `manyui-web.css` | 17716 | `8c1b8f8fe547f72893db86987c855a1afccae4ed2fb33c938a1445c50ee50c1a` |
-| `manyui_web-94bdf0e03108-core-ebb59d91b0ab.wasm` | 589015 | `71b145503fc6136c2797d2b1eee6d2f7fcc2225ffba6dff144ed19b55d48d313` |
+| `manyui_web-bfb52ab25476-core-ebb59d91b0ab.wasm` | 589015 | `71b145503fc6136c2797d2b1eee6d2f7fcc2225ffba6dff144ed19b55d48d313` |
