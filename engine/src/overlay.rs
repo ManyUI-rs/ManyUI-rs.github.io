@@ -1,15 +1,25 @@
 // SPDX-FileCopyrightText: 2026 ManyUI-rs contributors
 // SPDX-License-Identifier: MIT
 
-//! The values the page edited as the host of its text entries, over the
-//! Values text (PG-03): an overlay, by parameter, which never rewrites the
-//! text the person wrote, its comments or its layout.
+//! The values the page edited as the host of its text entries, or wrote as
+//! a simulated host (MUI-067, simulated hosts), over the Values text
+//! (PG-03): an overlay, by parameter, which never rewrites the text the
+//! person wrote, its comments or its layout.
 //!
 //! The Values text is read first, so that its errors keep their line and
 //! column. When the overlay holds a parameter of the template, the values
 //! are then read again from a copy of their table with the overlay's
 //! values put in, written one key per line in TOML's inline form: the same
 //! reading as any values (TP-15), with no other way in.
+//!
+//! An overlay value is JSON of the parameter's type: a string for a text,
+//! a number from 0 for an integer (a text entry's caret), a boolean for a
+//! boolean (a choice's `enabled`), and an object or an array for a widget,
+//! a list of widgets or a structured member (an instrument's traits), put
+//! in as the same TOML table or array. `{"absent": true}` is the absent
+//! marker, as `{ absent = true }` in the Values (TP-15), wherever the
+//! parameter's key may be absent. JSON's `null` has no TOML form and is
+//! refused.
 
 use std::collections::BTreeMap;
 
@@ -62,6 +72,19 @@ pub(crate) fn read(
                     .ok_or_else(wrong)?;
                 Toml::Integer(number)
             }
+            (ParamType::Boolean, Value::Bool(flag)) => Toml::Boolean(*flag),
+            // Read again below by the parameter's type, as the Values are:
+            // the marker, a shape or a float where the key takes none is
+            // refused there, by name.
+            (
+                ParamType::Widget | ParamType::Widgets | ParamType::Structured { .. },
+                Value::Object(_) | Value::Array(_),
+            ) => Toml::try_from(value).map_err(|_| wrong())?,
+            (ParamType::OptionalText | ParamType::OptionalInteger, Value::Object(marker))
+                if is_absent_marker(marker) =>
+            {
+                Toml::try_from(value).map_err(|_| wrong())?
+            }
             _ => return Err(wrong()),
         };
         table.insert(name.clone(), edited);
@@ -84,4 +107,9 @@ pub(crate) fn read(
         ),
         error => template_error(Source::Overlay, &error),
     })
+}
+
+/// Whether `object` is exactly `{"absent": true}`.
+fn is_absent_marker(object: &Map<String, Value>) -> bool {
+    object.len() == 1 && object.get("absent") == Some(&Value::Bool(true))
 }

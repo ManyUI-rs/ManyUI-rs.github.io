@@ -112,8 +112,10 @@ impl Source {
 /// Fill a template with its values.
 ///
 /// The request is `{"template": "<TOML>", "values": "<TOML>"}`, with an
-/// optional `"overlay": {"<parameter>": "<text>" | n, …}`, the values
-/// edited in the view, over the values, and an optional `"revision": n`.
+/// optional `"overlay": {"<parameter>": <value>, …}`, the values edited in
+/// the view or written by a simulated host, over the values (see
+/// `overlay`: a text, an integer, a boolean, a structured value, or the
+/// absent marker), and an optional `"revision": n`.
 /// The answer is exactly `{"document":` followed by
 /// `manyui_json::encode`'s output and `}`, so that the page can take the
 /// document's text as written, or `{"error": …}` (see [`error_json`]).
