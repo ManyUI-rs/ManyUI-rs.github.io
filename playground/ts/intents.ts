@@ -3,7 +3,8 @@
 
 // The intents pane (PG-03): each `manyui-intent/1` event the view gives,
 // as JSON, newest first. Nothing is executed: the page shows what a host
-// would receive, and decides nothing.
+// would receive. Only the edits of text entries are acted on, by the page
+// acting as the host (main.ts), and their note says what it did.
 //
 // Secret entries (PG-13, MUI-047): the web component never makes a secret
 // entry editable, so no event carries its characters. Should one ever
@@ -31,23 +32,26 @@ export class IntentsPane {
     this.#types = widgetTypes(document);
   }
 
-  add(event: Intent): void {
+  /** Show an event; the function returned replaces its note. */
+  add(event: Intent): (note: string) => void {
     const item = document.createElement("li");
     const shown = this.#redacted(event);
     const code = document.createElement("pre");
     code.textContent = JSON.stringify(shown.event, null, 2);
-    item.append(code);
-    if (shown.note) {
-      const note = document.createElement("p");
-      note.className = "note";
-      note.textContent = shown.note;
-      item.append(note);
-    }
+    const note = document.createElement("p");
+    note.className = "note";
+    note.textContent = shown.note;
+    note.hidden = shown.note === "";
+    item.append(code, note);
     this.#list.prepend(item);
     while (this.#list.childElementCount > KEEP) {
       this.#list.lastElementChild?.remove();
     }
     this.#empty.hidden = true;
+    return (text: string) => {
+      note.textContent = text;
+      note.hidden = text === "";
+    };
   }
 
   clear(): void {
@@ -70,10 +74,7 @@ export class IntentsPane {
         note: `A secret entry: only the count of characters is shown (${count}).`,
       };
     }
-    return {
-      event,
-      note: "Not applied: in this version the page shows text entry edits and does not apply them, so the value stays the one the Values text gives.",
-    };
+    return { event, note: "Sent to the page, acting as the host…" };
   }
 }
 

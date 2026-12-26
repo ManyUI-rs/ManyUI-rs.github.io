@@ -59,7 +59,7 @@ nixpkgs=$(sed -n 's/.*"rev": *"\([0-9a-f]*\)".*/\1/p' nix/pins.json)
 # it. The page shows them (PG-02): it must name the same ones.
 site=$(git rev-parse HEAD)
 manyui_rs=""
-for crate in manyui-core manyui-json manyui-template; do
+for crate in manyui-cli manyui-core manyui-json manyui-template; do
     rev=$(sed -n "s/^$crate = .*rev = \"\([0-9a-f]*\)\".*/\1/p" engine/Cargo.toml)
     [ -n "$rev" ] || fail "$crate is not pinned by revision in engine/Cargo.toml"
     [ -z "$manyui_rs" ] || [ "$rev" = "$manyui_rs" ] || fail "engine/Cargo.toml pins manyui-rs at two revisions"
@@ -151,6 +151,8 @@ needed = {
     "playground_free",
     "playground_fill",
     "playground_parameters",
+    "playground_entry",
+    "playground_lines",
     "playground_answer",
 }
 if not needed <= exports:
@@ -165,6 +167,9 @@ diff -r "$work/js" "$work/js-again" > /dev/null || fail "two builds of the page 
 command rm -rf playground/js playground/wasm
 mkdir -p playground/js playground/wasm
 command cp -f "$work/first.wasm" playground/wasm/manyui_playground.wasm
+# The .wasm's REUSE sidecar, a committed source file, written again.
+printf '%s\n' "SPDX-FileCopyrightText: 2026 ManyUI-rs contributors" "SPDX-License-Identifier: MIT" \
+    > playground/wasm/manyui_playground.wasm.license
 command cp -f "$work/js/"*.js playground/js/
 
 engine_br=$(brotli -c -q 11 playground/wasm/manyui_playground.wasm | wc -c | tr -d ' ')
@@ -184,7 +189,7 @@ engine_br=$(brotli -c -q 11 playground/wasm/manyui_playground.wasm | wc -c | tr 
     echo "| Source | Revision |"
     echo "|---|---|"
     echo "| ManyUI-rs/manyui-rs.github.io | \`$site\` |"
-    echo "| manyui-core, manyui-json, manyui-template (page engine) | \`$manyui_rs\` |"
+    echo "| manyui-cli, manyui-core, manyui-json, manyui-template (page engine) | \`$manyui_rs\` |"
     echo "| ManyUI-rs/web (vendor/web, unchanged) | \`$web\` |"
     echo "| rustc | \`$(rustc --version)\` |"
     echo "| bun | \`$bun_version\` |"
@@ -195,7 +200,7 @@ engine_br=$(brotli -c -q 11 playground/wasm/manyui_playground.wasm | wc -c | tr 
     echo
     echo "| File | SHA-256 | Bytes | gzip -9 | brotli -q 11 |"
     echo "|---|---|---|---|---|"
-    for file in $(cd playground && find js wasm -type f | LC_ALL=C sort); do
+    for file in $(cd playground && find js wasm -type f ! -name '*.license' | LC_ALL=C sort); do
         path="playground/$file"
         sum=$(sha256sum "$path" | cut -d' ' -f1)
         raw=$(wc -c < "$path" | tr -d ' ')

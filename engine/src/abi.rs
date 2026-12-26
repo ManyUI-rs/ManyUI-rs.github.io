@@ -4,8 +4,8 @@
 //! The exports the page calls (wasm32 only), in the style of `web`'s
 //! module. Strings cross as UTF-8 bytes in this module's memory: the page
 //! asks for a buffer with `playground_alloc`, writes a JSON request into
-//! it, and calls `playground_fill` or `playground_parameters`, which
-//! consume the buffer and return the answer's length; the answer is read
+//! it, and calls `playground_fill`, `playground_parameters`,
+//! `playground_entry` or `playground_lines`, which consume the buffer and return the answer's length; the answer is read
 //! at `playground_answer` until the next call. No import is needed: the
 //! module reaches nothing outside its memory (PG-10).
 use std::cell::RefCell;
@@ -69,6 +69,26 @@ pub unsafe extern "C" fn playground_fill(ptr: *mut u8, len: usize) -> usize {
 #[no_mangle]
 pub unsafe extern "C" fn playground_parameters(ptr: *mut u8, len: usize) -> usize {
     answer(take(ptr, len), crate::parameters)
+}
+
+/// Apply an edit of a text entry and fill again (see [`crate::entry`]);
+/// returns the answer's length.
+///
+/// # Safety
+/// `ptr` and `len` come from one `playground_alloc` not yet consumed.
+#[no_mangle]
+pub unsafe extern "C" fn playground_entry(ptr: *mut u8, len: usize) -> usize {
+    answer(take(ptr, len), crate::entry)
+}
+
+/// A document drawn as lines (see [`crate::lines`]); returns the answer's
+/// length.
+///
+/// # Safety
+/// `ptr` and `len` come from one `playground_alloc` not yet consumed.
+#[no_mangle]
+pub unsafe extern "C" fn playground_lines(ptr: *mut u8, len: usize) -> usize {
+    answer(take(ptr, len), crate::lines)
 }
 
 /// Where the last answer starts, valid until the next call.

@@ -31,6 +31,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3bd1574e617a9a6c1f8f8181bd7e841e1f20e4277607ef28945765188d6284d4"
 
 [[package]]
+name = "manyui-cli"
+version = "0.1.0"
+source = "git+https://github.com/ManyUI-rs/manyui-rs.git?rev=e0798cd3a236f9cae20b713a65850faeabaac010#e0798cd3a236f9cae20b713a65850faeabaac010"
+dependencies = [
+ "manyui-core",
+ "unicode-bidi",
+ "unicode-segmentation",
+]
+
+[[package]]
 name = "manyui-core"
 version = "0.1.0"
 source = "git+https://github.com/ManyUI-rs/manyui-rs.git?rev=e0798cd3a236f9cae20b713a65850faeabaac010#e0798cd3a236f9cae20b713a65850faeabaac010"
@@ -54,11 +64,13 @@ dependencies = [
 name = "manyui-playground"
 version = "0.1.0"
 dependencies = [
+ "manyui-cli",
  "manyui-core",
  "manyui-json",
  "manyui-template",
  "serde",
  "serde_json",
+ "toml",
 ]
 
 [[package]]

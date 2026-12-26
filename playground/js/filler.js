@@ -25,8 +25,8 @@ export class Filler {
     await filler.#ready;
     return filler;
   }
-  async fill(template, values, revision) {
-    const request = revision === undefined ? { template, values } : { template, values, revision };
+  async fill(template, values, { overlay = {}, revision } = {}) {
+    const request = revision === undefined ? { template, values, overlay } : { template, values, overlay, revision };
     const text = await this.#run("playground_fill", request);
     if (text === null) {
       return stopped();
@@ -45,6 +45,42 @@ export class Filler {
       const answer = JSON.parse(text);
       if (isObject(answer) && Array.isArray(answer.parameters)) {
         return { parameters: answer.parameters };
+      }
+    } catch {}
+    return { error: errorOf(text) };
+  }
+  async entry(request) {
+    const text = await this.#run("playground_entry", request);
+    if (text === null) {
+      return stopped();
+    }
+    try {
+      const answer = JSON.parse(text);
+      if (isObject(answer) && typeof answer.document_text === "string" && isObject(answer.overlay)) {
+        const outcome = answer;
+        return {
+          entry: {
+            widget: outcome.widget,
+            overlay: outcome.overlay,
+            document: outcome.document_text,
+            parameter: outcome.parameter,
+            clipped: outcome.clipped,
+            refused: outcome.refused
+          }
+        };
+      }
+    } catch {}
+    return { error: errorOf(text) };
+  }
+  async lines(document, terminalBidi) {
+    const text = await this.#run("playground_lines", { document, terminal_bidi: terminalBidi });
+    if (text === null) {
+      return stopped();
+    }
+    try {
+      const answer = JSON.parse(text);
+      if (isObject(answer) && typeof answer.lines === "string") {
+        return { lines: answer.lines };
       }
     } catch {}
     return { error: errorOf(text) };

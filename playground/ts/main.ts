@@ -1,10 +1,12 @@
 /*! SPDX-FileCopyrightText: 2026 ManyUI-rs contributors
  * SPDX-License-Identifier: MIT */
 
-// The playground (MUI-067, step 3): a template and its values on the left,
+// The playground (MUI-067): a template and its values on the left,
 // checked and filled by the page engine, and the document drawn on the
-// right, by the web component (Web) or as JSON. The page acts as a host
-// that shows every intent and executes none (PG-03).
+// right, by the web component (Web), as lines by manyui-cli (Line mode) or
+// as JSON. The page acts as a host that shows every intent and executes
+// none, but for the edits of text entries, which it applies to an overlay
+// over the values, as a product applies them to its own (PG-03).
 //
 // Everything is fetched from the site itself, by URLs relative to this
 // module, so that the page works under any base path (GitHub Pages serves
@@ -15,9 +17,10 @@ import type { Event as Intent, Refusal } from "../vendor/web/engine.js";
 import { LABELS, mount } from "../vendor/web/component.js";
 import { Editor } from "./editor.js";
 import { Filler } from "./filler.js";
-import type { FillError, Parameter } from "./filler.js";
+import type { EntryOutcome, FillError, Overlay, Parameter } from "./filler.js";
 import { IntentsPane } from "./intents.js";
 import { pretty } from "./pretty.js";
+import { decodeShare, encodeShare, PREFIX, ShareError } from "./share.js";
 import { Tabs } from "./tabs.js";
 
 /** The vendored web package's module (playground/vendor/web/README.md). */
@@ -60,8 +63,14 @@ function sourceLabel(error: FillError): string {
       return "Template";
     case "values":
       return "Values";
+    case "overlay":
+      return "Edited values";
     case "fill":
       return "Filling";
+    case "intent":
+      return "Intent";
+    case "lines":
+      return "Line mode";
     case "document":
       return "Document";
     default:
@@ -121,11 +130,20 @@ async function start(): Promise<void> {
   const frame = element("frame", HTMLElement);
   const webHost = element("web-host", HTMLElement);
   const jsonCode = element("json", HTMLElement);
+  const linesText = element("lines", HTMLElement);
+  const linesError = element("lines-error", HTMLElement);
   const parameterList = element("parameters", HTMLUListElement);
   const parameterCount = element("parameter-count", HTMLElement);
   const examples = element("examples", HTMLUListElement);
   const exampleCount = element("example-count", HTMLElement);
   const examplesStatus = element("examples-status", HTMLElement);
+  const overlayBox = element("overlay", HTMLElement);
+  const overlayList = element("overlay-list", HTMLElement);
+  const overlayBadge = element("overlay-badge", HTMLElement);
+  const shared = element("shared", HTMLElement);
+  const sharedState = element("shared-state", HTMLElement);
+  const shareBox = element("share-box", HTMLElement);
+  const shareLink = element("share-link", HTMLInputElement);
 
   const template = new Editor(element("template", HTMLTextAreaElement), element("template-lines", HTMLElement));
   const values = new Editor(element("values", HTMLTextAreaElement), element("values-lines", HTMLElement));
@@ -140,8 +158,25 @@ async function start(): Promise<void> {
   let generation = 0;
   let timer = 0;
   let announced = "";
+  /** The values edited in the view, over the Values text (PG-03). Never a
+   * secret entry's: the engine edits text entries only (PG-13). */
+  let overlay: Overlay = {};
+  /** The last revision given; every fill gives a new one, so that each
+   * edit is answered by exactly one new revision of the screen. */
+  let revision = 0;
+  /** Whether the source came from a shared link (PG-15), and checked. */
+  let fromLink = false;
   /** The web view's last refusal, set by its onError during a render. */
   const refused: { last: Refusal | null } = { last: null };
+
+  // The engine's calls run one at a time, in order: an edit composes on
+  // the document the edit before it gave.
+  let chain: Promise<unknown> = Promise.resolve();
+  const serial = <T>(job: () => Promise<T>): Promise<T> => {
+    const run = chain.then(job);
+    chain = run.catch(() => undefined);
+    return run;
+  };
 
   const say = (text: string) => {
     // Announced once per change, not at every pause in typing.
@@ -158,11 +193,22 @@ async function start(): Promise<void> {
     labels: { ...LABELS },
     // Links are shown, never followed (PG-11): no external origin.
     externalOrigins: [],
-    onIntent: (event: Intent) => intents.add(event),
+    onIntent: (event: Intent) => {
+      const note = intents.add(event);
+      if (event.type === "entry") {
+        void serial(() => hostEntry(event, note));
+      }
+    },
+    // A defensive path: the page engine checks every document with the
+    // same manyui-core first, so a refusal here means the two disagree
+    // (the build machine's check never saw one fire).
     onError: (refusal: Refusal) => {
       refused.last = refusal;
     },
   });
+
+  // Line mode's order (PG-23): logical with isolates, or visual.
+  let logical = true;
 
   const views: Record<string, View> = {
     "tab-web": {
@@ -176,13 +222,28 @@ async function start(): Promise<void> {
         }
       },
     },
+    "tab-lines": {
+      draw(document) {
+        void serial(async () => {
+          const answer = await filler.lines(document, logical);
+          if ("lines" in answer) {
+            linesText.textContent = answer.lines;
+            linesError.hidden = true;
+          } else {
+            linesText.textContent = "";
+            linesError.textContent = `${sourceLabel(answer.error)}: ${answer.error.message}`;
+            linesError.hidden = false;
+          }
+        });
+      },
+    },
     "tab-json": {
       draw(document) {
         jsonCode.textContent = pretty(document);
       },
     },
-    // Step 4 adds the Web terminal, Line mode and Raster views here, each
-    // loading its module when its tab is first opened (PG-32).
+    // Step 4 adds the Web terminal and Raster views here, each loading its
+    // module when its tab is first opened (PG-32).
   };
   /** The document each view last drew. */
   const drawn = new Map<string, string>();
@@ -196,6 +257,16 @@ async function start(): Promise<void> {
     }
   };
   const viewTabs = new Tabs(element("view-tabs", HTMLElement), () => drawOpen());
+
+  for (const input of document.querySelectorAll<HTMLInputElement>('input[name="order"]')) {
+    input.addEventListener("change", () => {
+      if (!input.checked) return;
+      logical = input.value === "logical";
+      linesText.classList.toggle("visual", !logical);
+      drawn.delete("tab-lines");
+      drawOpen();
+    });
+  }
 
   const webError = (refusal: Refusal): FillError => ({
     source: "document",
@@ -221,12 +292,18 @@ async function start(): Promise<void> {
   };
 
   /** An error of the list: a button that puts the cursor at its place
-   * (PG-01), or at the start of its text when it has no position. */
+   * (PG-01): its line and column, else its parameter's key in the Values,
+   * else the start of its text. */
   const errorItem = (error: FillError): HTMLLIElement => {
     const item = document.createElement("li");
     const where = error.line !== undefined ? `, line ${error.line}, column ${error.column ?? 1}` : "";
     const text = `${sourceLabel(error)}${where}: ${error.message}`;
-    const editor = error.source === "template" ? template : error.source === "values" || error.source === "fill" ? values : null;
+    const editor =
+      error.source === "template"
+        ? template
+        : error.source === "values" || error.source === "fill" || error.source === "overlay"
+          ? values
+          : null;
     if (!editor) {
       item.textContent = text;
       return item;
@@ -238,6 +315,10 @@ async function start(): Promise<void> {
       sourceTabs.select(editor === template ? "tab-template" : "tab-values");
       if (error.line !== undefined) {
         editor.goTo(error.line, error.column ?? 1);
+      } else if (error.parameter !== undefined && editor === values) {
+        if (!values.goToKey(error.parameter)) {
+          say(`The Values have no key \`${error.parameter}\`: the caret is at their end.`);
+        }
       } else {
         editor.textarea.focus();
       }
@@ -258,45 +339,115 @@ async function start(): Promise<void> {
         return item;
       }),
     );
+    // Edited values of parameters the template no longer has go.
+    const names = new Set(list.map((parameter) => parameter.name));
+    const kept = Object.fromEntries(Object.entries(overlay).filter(([name]) => names.has(name)));
+    if (Object.keys(kept).length !== Object.keys(overlay).length) {
+      setOverlay(kept);
+    }
+  };
+
+  /** The overlay, shown next to the Values tab, with Reset. */
+  const setOverlay = (next: Overlay) => {
+    overlay = next;
+    const entries = Object.entries(overlay);
+    overlayBox.hidden = entries.length === 0;
+    overlayBadge.hidden = entries.length === 0;
+    overlayList.replaceChildren(
+      ...entries.map(([name, value]) => {
+        const item = document.createElement("li");
+        const code = document.createElement("code");
+        code.textContent = `${name} = ${JSON.stringify(value)}`;
+        item.append(code);
+        return item;
+      }),
+    );
+  };
+
+  /** A good document: drawn in the open view, the intents' reference. */
+  const accept = (document: string) => {
+    good = document;
+    try {
+      intents.document(JSON.parse(document));
+    } catch {
+      intents.document(null);
+    }
+    drawn.clear();
+    show([]);
+    if (fromLink) {
+      sharedState.textContent = "It passes the check, and is drawn; it is still not an example of this site.";
+    }
+    drawOpen();
   };
 
   /** Check and fill, then redraw the open view (PG-01). */
-  const update = async () => {
-    window.clearTimeout(timer);
-    const mine = ++generation;
-    const templateText = template.value;
-    const answer = await filler.fill(templateText, values.value);
-    if (mine !== generation) {
+  const update = () =>
+    serial(async () => {
+      window.clearTimeout(timer);
+      const mine = ++generation;
+      const templateText = template.value;
+      const answer = await filler.fill(templateText, values.value, { overlay, revision: ++revision });
+      if (mine !== generation) {
+        return;
+      }
+      if ("document" in answer) {
+        accept(answer.document);
+      } else {
+        show([answer.error]);
+      }
+      const loaded = !("error" in answer && answer.error.source === "template");
+      if (loaded && parametersFor !== templateText) {
+        const list = await filler.parameters(templateText);
+        if (mine === generation && "parameters" in list) {
+          parametersFor = templateText;
+          showParameters(list.parameters);
+        }
+      }
+    });
+
+  /** An edit of a text entry, applied by the page as the host (PG-03):
+   * answered by exactly one new revision, or left unanswered only when the
+   * source no longer checks. */
+  const hostEntry = async (event: Intent, note: (text: string) => void) => {
+    if (good === null) {
+      note("Not applied: nothing is drawn.");
       return;
     }
-    if ("document" in answer) {
-      good = answer.document;
-      try {
-        intents.document(JSON.parse(good));
-      } catch {
-        intents.document(null);
-      }
-      drawn.clear();
-      show([]);
-      drawOpen();
-    } else {
+    const answer = await filler.entry({
+      template: template.value,
+      values: values.value,
+      overlay,
+      revision: ++revision,
+      document: good,
+      intent: event,
+    });
+    if ("error" in answer) {
       show([answer.error]);
+      note(`Not applied: ${answer.error.message}.`);
+      return;
     }
-    const loaded = !("error" in answer && answer.error.source === "template");
-    if (loaded && parametersFor !== templateText) {
-      const list = await filler.parameters(templateText);
-      if (mine === generation && "parameters" in list) {
-        parametersFor = templateText;
-        showParameters(list.parameters);
-      }
-    }
+    const outcome: EntryOutcome = answer.entry;
+    setOverlay(outcome.overlay);
+    accept(outcome.document);
+    note(
+      outcome.refused
+        ? `Refused by the page, acting as the host (${outcome.refused.code}): the screen is answered unchanged, at revision ${revision}.`
+        : `Applied by the page, acting as the host, to \`${outcome.parameter ?? "?"}\` in the edited values${outcome.clipped ? ", clipped to the entry's maximum length" : ""}; answered at revision ${revision}.`,
+    );
   };
+
   const later = () => {
     window.clearTimeout(timer);
     timer = window.setTimeout(() => void update(), PAUSE_MS);
   };
   template.textarea.addEventListener("input", later);
   values.textarea.addEventListener("input", later);
+
+  element("reset", HTMLButtonElement).addEventListener("click", () => {
+    setOverlay({});
+    say("The edited values were reset: the view shows the Values text again.");
+    void update();
+  });
 
   // The size and theme of the web view (PG-04, PG-05).
   const sizes = document.querySelectorAll<HTMLInputElement>('input[name="width"]');
@@ -343,6 +494,37 @@ async function start(): Promise<void> {
 
   element("clear-intents", HTMLButtonElement).addEventListener("click", () => intents.clear());
 
+  // Share (PG-06): the template and the values, never the edited values,
+  // in the fragment, which the browser never sends to the server.
+  element("share", HTMLButtonElement).addEventListener("click", async () => {
+    try {
+      const fragment = await encodeShare(template.value, values.value);
+      history.replaceState(null, "", `#${fragment}`);
+      shareLink.value = location.href;
+      shareBox.hidden = false;
+      try {
+        await navigator.clipboard.writeText(location.href);
+        say("The link is in the address bar, and was copied.");
+      } catch {
+        shareLink.focus();
+        shareLink.select();
+        say("The link is in the address bar and below, selected to copy.");
+      }
+    } catch (error) {
+      say(`The source cannot be shared: ${error instanceof Error ? error.message : String(error)}.`);
+    }
+  });
+
+  /** Leave a shared link: an example of this site is open. */
+  const leaveLink = () => {
+    fromLink = false;
+    shared.hidden = true;
+    shareBox.hidden = true;
+    if (location.hash !== "") {
+      history.replaceState(null, "", location.pathname + location.search);
+    }
+  };
+
   // The gallery (PG-20, PG-22): one click opens an example.
   const open = async (example: Example, button: HTMLButtonElement | null) => {
     const [templateText, valuesText] = await Promise.all(
@@ -354,8 +536,10 @@ async function start(): Promise<void> {
         return response.text();
       }),
     );
+    leaveLink();
     template.value = templateText ?? "";
     values.value = valuesText ?? "";
+    setOverlay({});
     for (const other of examples.querySelectorAll("button[aria-current]")) {
       other.removeAttribute("aria-current");
     }
@@ -363,6 +547,42 @@ async function start(): Promise<void> {
     examplesStatus.textContent = `Open: ${example.label}.`;
     await update();
   };
+
+  /**
+   * Open a shared link (PG-15): bounded, decoded, then shown as an
+   * unchecked draft until it passes the check, and never as an example of
+   * this site. Nothing of it is stored. False when the link is refused.
+   */
+  const openLink = async (): Promise<boolean> => {
+    if (!location.hash.startsWith(`#${PREFIX}`)) {
+      return false;
+    }
+    shared.hidden = false;
+    try {
+      const source = await decodeShare(location.hash.slice(1));
+      template.value = source.template;
+      values.value = source.values;
+      setOverlay({});
+      fromLink = true;
+      good = null;
+      for (const other of examples.querySelectorAll("button[aria-current]")) {
+        other.removeAttribute("aria-current");
+      }
+      examplesStatus.textContent = "";
+      sharedState.textContent = "An unchecked draft, until it passes the check.";
+      say("Shown from a shared link, not an example of this site.");
+      await update();
+      return true;
+    } catch (error) {
+      fromLink = false;
+      sharedState.textContent = `The shared link was refused, and nothing of it was loaded: ${
+        error instanceof ShareError ? error.message : "it could not be read"
+      }.`;
+      say("The shared link was refused.");
+      return false;
+    }
+  };
+  window.addEventListener("hashchange", () => void openLink());
 
   const response = await fetch(new URL("index.json", GALLERY));
   if (!response.ok) {
@@ -393,9 +613,18 @@ async function start(): Promise<void> {
   );
 
   boot.hidden = true;
+  if (await openLink()) {
+    return;
+  }
   const first = index.examples.find((example) => example.id === FIRST_EXAMPLE) ?? index.examples[0];
   if (first) {
+    // A refused link's notice stays shown above the example opened.
+    const notice = shared.hidden ? null : sharedState.textContent;
     await open(first, buttons.get(first.id) ?? null);
+    if (notice !== null) {
+      shared.hidden = false;
+      sharedState.textContent = notice;
+    }
   } else {
     await update();
   }

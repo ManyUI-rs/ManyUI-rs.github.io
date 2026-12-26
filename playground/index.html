@@ -30,13 +30,16 @@ SPDX-License-Identifier: MIT
 <main id="main">
   <h1>Playground</h1>
   <div class="notice">
-    <p><strong>A demonstration.</strong> Edit a <code>manyui-template/1</code> template and its values on the left; the right side shows the filled <code>manyui-document/1</code> document, drawn by the web renderer, or as JSON. The page acts as a host that shows every intent and executes none.</p>
-    <p>Everything runs in your browser. The page loads its files from this site only, sends nothing anywhere and stores nothing. It is on no product's trust path, and no product loads templates from it: a product embeds its screens in its own binary (<code>include_str!</code>).</p>
+    <p><strong>A demonstration, acting as the host.</strong> Edit a <code>manyui-template/1</code> template and its values on the left; the right side shows the filled <code>manyui-document/1</code> document, drawn by the web renderer, as line mode writes it, or as JSON. The page shows every intent and executes none, but for the edits of text entries: as a product would, it applies them to its own copy of the values, the edited values, and sends the screen again.</p>
+    <p>Everything runs in your browser. The page loads its files from this site only, sends nothing anywhere and stores nothing; a shared link holds the source in its fragment, which the browser never sends. It is on no product's trust path, and no product loads templates from it: a product embeds its screens in its own binary (<code>include_str!</code>).</p>
   </div>
 
   <p id="boot" class="boot">Loading the playground. If this message stays, its page code or its modules could not be loaded.</p>
   <noscript><p class="boot">The playground needs JavaScript and WebAssembly.</p></noscript>
   <div id="announce" class="visually-hidden" aria-live="polite" aria-atomic="true"></div>
+  <div id="shared" class="shared" hidden>
+    <p><strong>Shown from a shared link, not an example of this site.</strong> <span id="shared-state"></span></p>
+  </div>
 
   <details class="examples" open>
     <summary><h2>Examples (<span id="example-count">…</span>)</h2></summary>
@@ -51,10 +54,25 @@ SPDX-License-Identifier: MIT
       <div class="tabs-row">
         <div id="source-tabs" class="tabs" role="tablist" aria-label="Source">
           <button type="button" role="tab" id="tab-template" aria-controls="panel-template" aria-selected="true">Template</button>
-          <button type="button" role="tab" id="tab-values" aria-controls="panel-values" aria-selected="false" tabindex="-1">Values</button>
+          <button type="button" role="tab" id="tab-values" aria-controls="panel-values" aria-selected="false" tabindex="-1">Values<span id="overlay-badge" class="badge" hidden> (edited)</span></button>
         </div>
-        <button type="button" id="copy-template" class="small">Copy the template</button>
+        <div class="tools">
+          <button type="button" id="copy-template" class="small">Copy the template</button>
+          <button type="button" id="share" class="small">Share</button>
+        </div>
       </div>
+      <div id="share-box" class="share-box" hidden>
+        <label for="share-link">The link to share, with the template and the values (never the edited values) in its fragment, which the browser never sends to a server:</label>
+        <input id="share-link" type="text" readonly>
+      </div>
+      <section id="overlay" class="overlay" aria-labelledby="overlay-title" hidden>
+        <div class="tabs-row">
+          <h3 id="overlay-title">Edited in the view</h3>
+          <button type="button" id="reset" class="small">Reset</button>
+        </div>
+        <p class="hint">The page, acting as the host, applied these edits of text entries over the Values; the Values text is never rewritten. Reset goes back to it.</p>
+        <ul id="overlay-list" class="overlay-list"></ul>
+      </section>
       <div role="tabpanel" id="panel-template" aria-labelledby="tab-template" class="panel">
         <label for="template" class="visually-hidden">Template, manyui-template/1 TOML</label>
         <div class="editor">
@@ -89,7 +107,8 @@ SPDX-License-Identifier: MIT
       <div class="tabs-row">
         <div id="view-tabs" class="tabs" role="tablist" aria-label="View">
           <button type="button" role="tab" id="tab-web" aria-controls="panel-web" aria-selected="true">Web</button>
-          <!-- Step 4 adds the Web terminal, Line mode and Raster tabs here. -->
+          <!-- Steps 4b and 4c add the Web terminal and Raster tabs here. -->
+          <button type="button" role="tab" id="tab-lines" aria-controls="panel-lines" aria-selected="false" tabindex="-1">Line mode</button>
           <button type="button" role="tab" id="tab-json" aria-controls="panel-json" aria-selected="false" tabindex="-1">JSON</button>
         </div>
       </div>
@@ -115,6 +134,18 @@ SPDX-License-Identifier: MIT
           </div>
         </div>
       </div>
+      <div role="tabpanel" id="panel-lines" aria-labelledby="tab-lines" class="panel" hidden>
+        <div class="view-controls">
+          <fieldset>
+            <legend>Order of right-to-left text</legend>
+            <label><input type="radio" name="order" value="logical" checked> Logical, with isolates</label>
+            <label><input type="radio" name="order" value="visual"> Visual</label>
+          </fieldset>
+        </div>
+        <p class="hint">The document as <code>manyui-cli</code> writes it. In logical order, each field is in its own bidirectional isolate, for a terminal that orders text itself, and here the browser orders it: a browser may order isolates in a <code>pre</code> differently from a terminal, so check right-to-left text in a terminal too. In visual order, the lines are as <code>manyui-cli</code> writes them for any other terminal, without formatting characters, and shown here as they are.</p>
+        <p id="lines-error" class="stale" hidden></p>
+        <pre id="lines" class="lines" dir="ltr" tabindex="0" role="region" aria-label="Line mode: the document as manyui-cli writes it"></pre>
+      </div>
       <div role="tabpanel" id="panel-json" aria-labelledby="tab-json" class="panel" hidden>
         <p class="hint">The filled document as a host would send it, as <code>manyui_json::encode</code> wrote it.</p>
         <pre class="json" tabindex="0" aria-label="The filled document, manyui-document/1 JSON"><code id="json"></code></pre>
@@ -125,7 +156,7 @@ SPDX-License-Identifier: MIT
           <h2 id="intents-title">Intents</h2>
           <button type="button" id="clear-intents" class="small">Clear</button>
         </div>
-        <p class="hint">What you do in the view, as the <code>manyui-intent/1</code> event a host would receive, newest first. Nothing is executed. In this version, edits of text entries are shown and not applied: the value stays the one the Values text gives. A secret entry's characters never reach the page; only their count does.</p>
+        <p class="hint">What you do in the view, as the <code>manyui-intent/1</code> event a host would receive, newest first. Nothing is executed. Edits of text entries are applied by the page, acting as the host: checked against the screen shown, applied with <code>TextEdit::apply</code> to the edited values, and answered with a new revision of the screen. A secret entry's characters never reach the page; only their count does.</p>
         <p id="intents-empty" class="empty">No intent yet.</p>
         <ul id="intents" class="intent-list"></ul>
       </section>
@@ -138,7 +169,7 @@ SPDX-License-Identifier: MIT
     <h2 id="revisions-title">Revisions</h2>
     <p>Every view is drawn by the real code compiled to WebAssembly, at these revisions, never by a re-implementation in the page:</p>
     <ul>
-      <li>The page engine (template filler): <code>manyui-template</code>, <code>manyui-json</code> and <code>manyui-core</code> at <a href="https://github.com/ManyUI-rs/manyui-rs/commit/e0798cd3a236f9cae20b713a65850faeabaac010">manyui-rs <code>e0798cd</code></a>.</li>
+      <li>The page engine (template filler, text entry host, Line mode): <code>manyui-template</code>, <code>manyui-json</code>, <code>manyui-cli</code> and <code>manyui-core</code> at <a href="https://github.com/ManyUI-rs/manyui-rs/commit/e0798cd3a236f9cae20b713a65850faeabaac010">manyui-rs <code>e0798cd</code></a>.</li>
       <li>The Web view: <a href="https://github.com/ManyUI-rs/web/commit/1c7fbb7294a706cf32f2f0a3898e16a772bb8185">web <code>1c7fbb7</code></a>, with <code>manyui-core</code> at <code>ebb59d9</code> (package <code>manyui-web-1c7fbb7294a7</code>).</li>
       <li>The examples: <code>crates/manyui-template/tests/fixtures/gallery</code> at manyui-rs <code>e0798cd</code>.</li>
     </ul>
@@ -149,7 +180,7 @@ SPDX-License-Identifier: MIT
     <ul>
       <li>ManyUI-rs, this page and its engine: MIT, <a href="../LICENSE">LICENSE</a>.</li>
       <li>The web component (<code>vendor/web</code>): MIT, <a href="vendor/web/LICENSE">its LICENSE</a>.</li>
-      <li>The page engine is built with Rust crates under MIT, or MIT or Apache-2.0: serde, serde_json, toml and its parser crates, winnow, unicode-segmentation, unicode-bidi and zeroize, with what they bring.</li>
+      <li>The page engine is built with ManyUI-rs's <code>manyui-core</code>, <code>manyui-json</code>, <code>manyui-template</code> and <code>manyui-cli</code> (MIT), and with Rust crates under MIT, or MIT or Apache-2.0: serde, serde_json, toml and its parser and writer crates, winnow, indexmap, hashbrown, unicode-segmentation, unicode-bidi and zeroize, with what they bring (engine/Cargo.lock lists them all).</li>
       <li>No font is embedded in this version, and the page bundles no other JavaScript.</li>
     </ul>
   </section>

@@ -1,26 +1,31 @@
 /*! SPDX-FileCopyrightText: 2026 ManyUI-rs contributors
  * SPDX-License-Identifier: MIT */
 
-// The page engine's loader (engine/, MUI-067): the template filler,
-// manyui-template and manyui-json compiled to WebAssembly. The module
-// imports nothing; JSON goes in and out of its memory, as with web's
-// module: a buffer from `playground_alloc`, filled with the request, given
-// to `playground_fill` or `playground_parameters`, which answer its
-// length, read at `playground_answer`.
+// The page engine's loader (engine/, MUI-067): the template filler, the
+// host of the text entries and line mode, manyui-template, manyui-json and
+// manyui-cli compiled to WebAssembly. The module imports nothing; JSON
+// goes in and out of its memory, as with web's module: a buffer from
+// `playground_alloc`, filled with the request, given to `playground_fill`,
+// `playground_parameters`, `playground_entry` or `playground_lines`, which
+// answer its length, read at `playground_answer`.
 
 /** Why the source did not give a document. */
 export interface FillError {
   /**
-   * Where: `template` (loading it), `values` (reading them), `fill`
-   * (filling the template with them), `document` (writing the result),
-   * `request` (the page's request), or `engine` (the module stopped).
+   * Where: `template` (loading it), `values` (reading them), `overlay`
+   * (reading them with the values edited in the view), `fill` (filling
+   * the template with them), `document` (reading or writing a document),
+   * `intent` (reading an intent), `lines` (line mode), `request` (the
+   * page's request), or `engine` (the module stopped).
    */
-  source: "template" | "values" | "fill" | "document" | "request" | "engine";
+  source: "template" | "values" | "overlay" | "fill" | "document" | "intent" | "lines" | "request" | "engine";
   /** The error's text, which names keys and parameters, never a value. */
   message: string;
   /** From 1, in the text `source` names, when the error has a position. */
   line?: number;
   column?: number;
+  /** The parameter a fill error names, to find its key in the Values. */
+  parameter?: string;
   /** A refused document's stable code and IDs. */
   code?: string;
   widget?: string;
@@ -44,16 +49,40 @@ export interface Parameter {
 
 export type ParametersAnswer = { parameters: Parameter[] } | { error: FillError };
 
+/** The values edited in the view, by parameter, over the Values text. */
+export type Overlay = Record<string, string | number>;
+
+/** An edit of a text entry, as the page applied it as the host. */
+export interface EntryOutcome {
+  widget: string;
+  /** The overlay with the edit applied; unchanged when refused. */
+  overlay: Overlay;
+  /** The document filled again at the new revision, as encode wrote it. */
+  document: string;
+  /** The parameter the entry's value names, when applied. */
+  parameter?: string;
+  /** Whether an insert was cut to fit the entry's maximum length. */
+  clipped?: boolean;
+  /** Why the intent did not apply; the screen is answered unchanged. */
+  refused?: { code: string };
+}
+
+export type EntryAnswer = { entry: EntryOutcome } | { error: FillError };
+
+export type LinesAnswer = { lines: string } | { error: FillError };
+
 interface Exports {
   memory: WebAssembly.Memory;
   playground_alloc(len: number): number;
   playground_free(ptr: number, len: number): void;
   playground_fill(ptr: number, len: number): number;
   playground_parameters(ptr: number, len: number): number;
+  playground_entry(ptr: number, len: number): number;
+  playground_lines(ptr: number, len: number): number;
   playground_answer(): number;
 }
 
-type Call = "playground_fill" | "playground_parameters";
+type Call = "playground_fill" | "playground_parameters" | "playground_entry" | "playground_lines";
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder("utf-8", { fatal: true });
@@ -91,8 +120,12 @@ export class Filler {
    * the text `manyui_json::encode` wrote: the engine's answer is exactly
    * `{"document":` + that text + `}`.
    */
-  async fill(template: string, values: string, revision?: number): Promise<FillAnswer> {
-    const request = revision === undefined ? { template, values } : { template, values, revision };
+  async fill(
+    template: string,
+    values: string,
+    { overlay = {}, revision }: { overlay?: Overlay; revision?: number } = {},
+  ): Promise<FillAnswer> {
+    const request = revision === undefined ? { template, values, overlay } : { template, values, overlay, revision };
     const text = await this.#run("playground_fill", request);
     if (text === null) {
       return stopped();
@@ -113,6 +146,62 @@ export class Filler {
       const answer: unknown = JSON.parse(text);
       if (isObject(answer) && Array.isArray(answer.parameters)) {
         return { parameters: answer.parameters as Parameter[] };
+      }
+    } catch {
+      // Below.
+    }
+    return { error: errorOf(text) };
+  }
+
+  /**
+   * Apply an entry intent as the host (PG-03): checked against `document`,
+   * the document shown, applied to the overlay, and answered with the
+   * document filled again at `revision`, a new one.
+   */
+  async entry(request: {
+    template: string;
+    values: string;
+    overlay: Overlay;
+    revision: number;
+    document: string;
+    intent: unknown;
+  }): Promise<EntryAnswer> {
+    const text = await this.#run("playground_entry", request);
+    if (text === null) {
+      return stopped();
+    }
+    try {
+      const answer: unknown = JSON.parse(text);
+      if (isObject(answer) && typeof answer.document_text === "string" && isObject(answer.overlay)) {
+        const outcome = answer as unknown as Omit<EntryOutcome, "document"> & { document_text: string };
+        return {
+          entry: {
+            widget: outcome.widget,
+            overlay: outcome.overlay,
+            document: outcome.document_text,
+            parameter: outcome.parameter,
+            clipped: outcome.clipped,
+            refused: outcome.refused,
+          },
+        };
+      }
+    } catch {
+      // Below.
+    }
+    return { error: errorOf(text) };
+  }
+
+  /** A document drawn as `manyui-cli` writes it (PG-23): in logical order
+   * with its isolates, or in visual order. */
+  async lines(document: string, terminalBidi: boolean): Promise<LinesAnswer> {
+    const text = await this.#run("playground_lines", { document, terminal_bidi: terminalBidi });
+    if (text === null) {
+      return stopped();
+    }
+    try {
+      const answer: unknown = JSON.parse(text);
+      if (isObject(answer) && typeof answer.lines === "string") {
+        return { lines: answer.lines };
       }
     } catch {
       // Below.
