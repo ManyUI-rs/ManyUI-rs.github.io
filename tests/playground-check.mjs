@@ -19,6 +19,9 @@
 // - the Line mode tab draws the document, the right-to-left example
 //   included, in both orders (PG-23);
 // - a Values error without a position puts the caret on its key;
+// - the instruments example's tank, gauge and LED are drawn by the
+//   anywidget-instruments library, not as their text, under the page's
+//   policy, which allows no inline style (MUI-056);
 // - no content security policy violation, and no exception.
 //
 // No dependency: node's http server, WebSocket and zlib. It needs the
@@ -135,6 +138,11 @@ async function browser(binary) {
     }
     if (data.method === "Log.entryAdded" && /Content.Security.Policy|Refused to/i.test(data.params.entry.text)) {
       problems.push(`CSP: ${data.params.entry.text}`);
+    }
+    // main.ts warns once for each instrument drawn as its text.
+    if (data.method === "Runtime.consoleAPICalled" && data.params.type === "warning") {
+      const said = data.params.args.map((arg) => arg.value ?? "").join(" ");
+      if (said.startsWith("manyui-web: instruments.")) problems.push(`instruments: ${said}`);
     }
     waiting.get(data.id)?.(data);
   });
@@ -314,6 +322,31 @@ async function main() {
       await until(`document.getElementById("lines").classList.contains("visual") && document.getElementById("lines").textContent.includes("English") && !/[\\u2066-\\u2069\\u202A-\\u202E\\u200E\\u200F\\u061C]/.test(document.getElementById("lines").textContent)`),
       await text("lines"),
     );
+
+    // Instruments (MUI-056): the library draws each one in the Web view.
+    await click("#tab-web");
+    await openExample("Instruments");
+    check("the instruments example opens", await until(`document.getElementById("web-host").textContent.includes("Tank level")`), await text("web-host"));
+    for (const kind of ["tank", "gauge", "led"]) {
+      check(
+        `the library draws the ${kind}`,
+        await until(`!!document.querySelector('#web-host .manyui-instrument-drawn[data-kind="${kind}"] .awi-root.awi-${kind} svg.awi-svg')`),
+        await page(`document.querySelector('#web-host [data-kind="${kind}"]')?.outerHTML.slice(0, 200) ?? "none"`),
+      );
+    }
+    check(
+      "no instrument is drawn as its text",
+      (await page(`document.querySelectorAll("#web-host p.manyui-instrument:not(.manyui-hidden)").length === 0`)) &&
+        !problems.some((p) => p.startsWith("instruments")) &&
+        !(await text("announce")).includes("drawn as text"),
+      [await text("announce"), ...problems.filter((p) => p.startsWith("instruments"))].join("; "),
+    );
+    check(
+      "each keeps its text for assistive technologies",
+      await page(`(() => { const drawn = [...document.querySelectorAll("#web-host .manyui-instrument-drawn")]; return drawn.length === 3 && drawn.every((b) => b.querySelector("p.manyui-instrument.manyui-hidden")?.textContent.includes(":") && b.querySelector(".manyui-instrument-view")?.getAttribute("aria-hidden") === "true"); })()`),
+    );
+    check("the library adds no style element", await page(`document.querySelectorAll("style").length === 0`));
+    check("they are drawn under the page's policy", (await csp()).length === 0, JSON.stringify(await csp()));
 
     const violations = await csp();
     check("no content security policy violation", violations.length === 0 && !problems.some((p) => p.startsWith("CSP")), JSON.stringify([...violations, ...problems]));
