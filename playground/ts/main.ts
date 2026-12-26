@@ -226,9 +226,15 @@ async function start(): Promise<void> {
     }
   };
 
+  // The page's scheme at load, as the Web terminal and Raster views read
+  // it too (PG-05).
+  const dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
   const web = mount(webHost, {
     manyui,
     labels: { ...LABELS },
+    // The Theme control's, the page's at load (PG-05): the component's own
+    // palettes, light and dark.
+    scheme: dark ? "dark" : "light",
     // Links are shown, never followed (PG-11): no external origin.
     externalOrigins: [],
     instruments: INSTRUMENTS,
@@ -544,11 +550,13 @@ async function start(): Promise<void> {
     if (input.checked) frame.dataset.width = input.value;
   }
   const themes = document.querySelectorAll<HTMLInputElement>('input[name="theme"]');
-  const dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
   for (const input of themes) {
     input.checked = input.value === (dark ? "dark" : "light");
     input.addEventListener("change", () => {
-      if (input.checked) frame.dataset.theme = input.value;
+      if (input.checked && (input.value === "light" || input.value === "dark")) {
+        frame.dataset.theme = input.value;
+        web.scheme(input.value);
+      }
     });
   }
   frame.dataset.theme = dark ? "dark" : "light";

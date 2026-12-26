@@ -22,6 +22,8 @@
 // - the instruments example's tank, gauge and LED are drawn by the
 //   anywidget-instruments library, not as their text, under the page's
 //   policy, which allows no inline style (MUI-056);
+// - the Web view starts in the page's scheme, and the Theme control
+//   switches the component's own (PG-05; needs web's scheme option);
 // - the Raster tab (step 4b): its module is fetched only when the tab is
 //   opened (PG-32); it draws a canvas that is not blank, labelled as an
 //   image, with its accessibility tree mirrored (PG-35); Tab moves the
@@ -241,6 +243,22 @@ async function main() {
     check("the gallery lists its examples", Number(await text("example-count")) >= 17, await text("example-count"));
     check("the settings example is open", await until(`document.querySelector("#examples button[aria-current]")?.textContent === "Settings"`));
     check("the web view draws it", (await text("web-host")).includes("node-a"));
+    // The Web view's scheme (PG-05): the page's at load, then the Theme
+    // control's, in the component's own palette.
+    const webScheme = `document.querySelector("#web-host .manyui")?.dataset.scheme`;
+    const theme = await page(`document.querySelector('input[name="theme"]:checked')?.value`);
+    check("the web view starts in the page's scheme", (await page(webScheme)) === theme, `${await page(webScheme)} ${theme}`);
+    const otherTheme = theme === "dark" ? "light" : "dark";
+    const webBackground = `getComputedStyle(document.querySelector("#web-host .manyui")).backgroundColor`;
+    const webShade = await page(webBackground);
+    await click(`input[name="theme"][value="${otherTheme}"]`);
+    check(
+      "the Theme control switches the web view's scheme",
+      await until(`${webScheme} === ${JSON.stringify(otherTheme)} && ${webBackground} !== ${JSON.stringify(webShade)}`),
+      `${await page(webScheme)} ${await page(webBackground)}`,
+    );
+    await click(`input[name="theme"][value="${theme}"]`);
+    check("and back", await until(`${webScheme} === ${JSON.stringify(theme)}`), await page(webScheme));
 
     // Text entries hosted by the page (PG-03).
     check("the device name field is editable", await type(0, "x"));
