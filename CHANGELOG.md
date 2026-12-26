@@ -39,6 +39,10 @@ All notable changes to the site are listed here. The format follows
 
 ### Changed
 
+- The Web terminal view's package is `manyui-webterminal-56de7b6cc294`,
+  built from webterminal `56de7b6` with manyui-core, manyui-json and
+  manyui-tui at manyui-rs `410082d`, so that a right-to-left document is
+  mirrored there as in `manyui-tui` (UT-20).
 - The Web view's package is `manyui-web-06da67da6a47`, built from web
   main `06da67d`, the merge of rtl-fixes (OK and Back, CA-03, KG-08d),
   from `manyui-web-bfb52ab25476`.
