@@ -33,8 +33,10 @@
 //   (PG-07); a secret entry's characters typed there reach no pane
 //   (PG-13); the fonts' OFL notices are shown (PG-33);
 // - the Web terminal tab (step 4c): its package is fetched only when the
-//   tab is opened (PG-32); the terminal draws the document's text at 80 x 24
-//   cells; Tab and the arrows move the focus; typing in a text entry goes
+//   tab is opened (PG-32); the terminal draws the document's text, by
+//   default at a grid that fits the column, so that at a 1400 px window
+//   the column does not scroll sideways, and at 80 x 24 cells when chosen;
+//   Tab and the arrows move the focus; typing in a text entry goes
 //   through the edited values and the terminal draws the host's answer
 //   (PG-03); Enter on a choice gives its intent, and Escape is shown as the
 //   host's outcome; the scheme and a grid size redraw (PG-04, PG-05); a
@@ -480,11 +482,33 @@ async function main() {
       await until(`${screenText}.includes("Device name") && ${screenText}.includes("node-a")`, 20_000),
       `${await text("terminal-status")} ${await text("terminal-error")}`,
     );
+    // By default, the grid that fits the column (PG-04): whole cells, as
+    // many columns as fit, at least 24 rows, and no sideways scrolling.
+    const terminalGrid = () => page(`document.getElementById("terminal-host").dataset.grid`);
+    check("the grid fits the column by default", (await page(`document.getElementById("terminal-size").value`)) === "fit");
     check(
-      "at 80 × 24 cells",
-      await page(`(() => { const lines = [...document.querySelectorAll("#terminal-host .manyui-line")]; return document.getElementById("terminal-host").dataset.grid === "80x24" && lines.length === 24 && lines.every((l) => [...l.textContent].length === 80); })()`),
-      await page(`document.getElementById("terminal-host").dataset.grid`),
+      "at the fitted grid's cells",
+      await page(`(() => { const host = document.getElementById("terminal-host"); const [columns, rows] = host.dataset.grid.split("x").map(Number); const lines = [...host.querySelectorAll(".manyui-line")]; return columns > 20 && rows >= 24 && lines.length === rows && lines.every((l) => [...l.textContent].length === columns) && document.querySelector('#terminal-size option[value="fit"]').textContent.endsWith(\`\${columns} × \${rows}\`); })()`),
+      await terminalGrid(),
     );
+    const noSideways = `(() => { const host = document.getElementById("terminal-host"); const column = host.parentElement; return window.innerWidth === 1400 && column.scrollWidth <= column.clientWidth && host.getBoundingClientRect().right <= column.getBoundingClientRect().right + 0.5; })()`;
+    check(
+      "at a 1400 px window, the terminal host has no horizontal overflow by default",
+      await page(noSideways),
+      await page(`(() => { const c = document.getElementById("terminal-host").parentElement; return \`\${window.innerWidth} \${c.scrollWidth} \${c.clientWidth}\`; })()`),
+    );
+    const fitted = await terminalGrid();
+    // 80 x 24 stays a choice.
+    await page(`(() => { const s = document.getElementById("terminal-size"); s.value = "80x24"; s.dispatchEvent(new Event("change", { bubbles: true })); })()`);
+    check(
+      "at 80 × 24 cells when chosen",
+      await until(`(() => { const lines = [...document.querySelectorAll("#terminal-host .manyui-line")]; return document.getElementById("terminal-host").dataset.grid === "80x24" && lines.length === 24 && lines.every((l) => [...l.textContent].length === 80); })()`),
+      await terminalGrid(),
+    );
+    await page(`(() => { const s = document.getElementById("terminal-size"); s.value = "fit"; s.dispatchEvent(new Event("change", { bubbles: true })); })()`);
+    check("then fitted again", await until(`document.getElementById("terminal-host").dataset.grid === ${JSON.stringify(fitted)}`), await terminalGrid());
+    await page(`(() => { const s = document.getElementById("terminal-size"); s.value = "80x24"; s.dispatchEvent(new Event("change", { bubbles: true })); })()`);
+    check("and 80 × 24 for the checks below", await until(`document.getElementById("terminal-host").dataset.grid === "80x24"`), await terminalGrid());
     const terminalKey = (name, extra = {}) =>
       page(`(() => { const t = document.querySelector("#terminal-host .manyui-terminal"); if (!t) return false; t.focus(); return t.dispatchEvent(new KeyboardEvent("keydown", { key: ${JSON.stringify(name)}, bubbles: true, cancelable: true, ...${JSON.stringify(extra)} })); })()`);
     const terminalEntry = () => page(`document.getElementById("terminal-host").dataset.entry`);

@@ -4,6 +4,15 @@ function parseGrid(value) {
   const match = /^(\d+)x(\d+)$/.exec(value);
   return match ? { columns: Number(match[1]), rows: Number(match[2]) } : null;
 }
+const FIT = "fit";
+export function fitGrid(width, cell) {
+  if (!(width > 0) || !(cell.width > 0) || !(cell.height > 0)) {
+    return null;
+  }
+  const columns = Math.max(1, Math.floor(width / cell.width));
+  const rows = Math.max(24, Math.floor(width * 24 / 80 / cell.width));
+  return { columns, rows };
+}
 
 export class TerminalView {
   #package;
@@ -14,6 +23,7 @@ export class TerminalView {
   #document = null;
   #grid = { columns: 80, rows: 24 };
   #leaving = false;
+  #fitFrame = 0;
   constructor(terminalPackage, host, elements) {
     this.#package = terminalPackage;
     this.#host = host;
@@ -30,16 +40,27 @@ export class TerminalView {
       });
     }
     elements.size.addEventListener("change", () => {
-      const grid = parseGrid(elements.size.value);
+      const grid = elements.size.value === FIT ? this.#fitted() : parseGrid(elements.size.value);
       if (grid) {
-        this.#grid = grid;
-        if (this.#terminal) {
-          this.#clearError();
-          this.#terminal.grid(grid);
-          this.#mirror();
-        }
+        this.#regrid(grid);
       }
     });
+    const column = elements.host.parentElement;
+    if (column) {
+      new ResizeObserver(() => {
+        cancelAnimationFrame(this.#fitFrame);
+        this.#fitFrame = requestAnimationFrame(() => {
+          this.#fitFrame = 0;
+          if (elements.size.value !== FIT) {
+            return;
+          }
+          const grid = this.#fitted();
+          if (grid && (grid.columns !== this.#grid.columns || grid.rows !== this.#grid.rows)) {
+            this.#regrid(grid);
+          }
+        });
+      }).observe(column);
+    }
     elements.host.addEventListener("keydown", (event) => {
       if (event.key === "Tab" && this.#leaving) {
         this.#leaving = false;
@@ -49,6 +70,34 @@ export class TerminalView {
       this.#leaving = event.key === "Escape";
     }, { capture: true });
     elements.host.addEventListener("keydown", () => this.#mirror());
+  }
+  #regrid(grid) {
+    this.#grid = grid;
+    if (this.#terminal) {
+      this.#clearError();
+      this.#terminal.grid(grid);
+      this.#mirror();
+    }
+  }
+  #fitted() {
+    const host = this.#at.host;
+    const column = host.parentElement;
+    if (!column || !document.querySelector('link[rel="stylesheet"][href$="/manyui-webterminal.css"]')) {
+      return null;
+    }
+    const probe = document.createElement("span");
+    probe.className = "manyui-terminal-probe";
+    probe.setAttribute("aria-hidden", "true");
+    probe.textContent = "M".repeat(10);
+    host.append(probe);
+    const box = probe.getBoundingClientRect();
+    probe.remove();
+    const grid = fitGrid(column.clientWidth, { width: box.width / 10, height: box.height });
+    const option = this.#at.size.querySelector(`option[value="${FIT}"]`);
+    if (grid && option) {
+      option.textContent = `Fit the column: ${grid.columns} × ${grid.rows}`;
+    }
+    return grid;
   }
   draw(document) {
     this.#document = document;
@@ -91,6 +140,9 @@ export class TerminalView {
     const engine = await import(new URL("engine.js", directory).href);
     const component = await import(new URL("terminal.js", directory).href);
     const manyui = await engine.init(new URL(module, directory));
+    if (this.#at.size.value === FIT) {
+      this.#grid = this.#fitted() ?? this.#grid;
+    }
     return component.mount(this.#at.host, {
       manyui,
       grid: this.#grid,
