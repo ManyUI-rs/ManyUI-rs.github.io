@@ -1,0 +1,158 @@
+<!doctype html>
+<!--
+SPDX-FileCopyrightText: 2026 ManyUI-rs contributors
+SPDX-License-Identifier: MIT
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; connect-src 'self'; img-src 'self' blob:; font-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Playground · ManyUI-rs</title>
+<meta name="description" content="Edit a ManyUI-rs document template and its values, and see the document drawn by the real web renderer, in your browser.">
+<link rel="icon" type="image/svg+xml" href="../assets/manyui-avatar.svg">
+<link rel="stylesheet" href="vendor/web/manyui-web.css">
+<link rel="stylesheet" href="playground.css">
+<script type="module" src="js/main.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the playground</a>
+<header class="bar">
+  <a class="brand" href="../"><img src="../assets/manyui-on-dark.svg" width="148" height="32" alt="ManyUI-rs"></a>
+  <p class="name">Playground</p>
+  <nav aria-label="Site">
+    <a href="../">Home</a>
+    <a href="https://github.com/ManyUI-rs/specification/blob/main/architecture/playground.md">Specification (MUI-067)</a>
+  </nav>
+</header>
+
+<main id="main">
+  <h1>Playground</h1>
+  <div class="notice">
+    <p><strong>A demonstration.</strong> Edit a <code>manyui-template/1</code> template and its values on the left; the right side shows the filled <code>manyui-document/1</code> document, drawn by the web renderer, or as JSON. The page acts as a host that shows every intent and executes none.</p>
+    <p>Everything runs in your browser. The page loads its files from this site only, sends nothing anywhere and stores nothing. It is on no product's trust path, and no product loads templates from it: a product embeds its screens in its own binary (<code>include_str!</code>).</p>
+  </div>
+
+  <p id="boot" class="boot">Loading the playground…</p>
+  <noscript><p class="boot">The playground needs JavaScript and WebAssembly.</p></noscript>
+  <div id="announce" class="visually-hidden" aria-live="polite" aria-atomic="true"></div>
+
+  <details class="examples" open>
+    <summary><h2>Examples (<span id="example-count">…</span>)</h2></summary>
+    <p>One click opens an example's template and values in the editors, replacing their text. Every example is a test fixture of <code>manyui-template</code>, so each one fills in its tests; all values are fictitious.</p>
+    <ul id="examples" class="example-list"></ul>
+    <p id="examples-status" class="examples-status" role="status"></p>
+  </details>
+
+  <div class="columns">
+    <section class="source" aria-labelledby="source-title">
+      <h2 id="source-title" class="visually-hidden">Source</h2>
+      <div class="tabs-row">
+        <div id="source-tabs" class="tabs" role="tablist" aria-label="Source">
+          <button type="button" role="tab" id="tab-template" aria-controls="panel-template" aria-selected="true">Template</button>
+          <button type="button" role="tab" id="tab-values" aria-controls="panel-values" aria-selected="false" tabindex="-1">Values</button>
+        </div>
+        <button type="button" id="copy-template" class="small">Copy the template</button>
+      </div>
+      <div role="tabpanel" id="panel-template" aria-labelledby="tab-template" class="panel">
+        <label for="template" class="visually-hidden">Template, manyui-template/1 TOML</label>
+        <div class="editor">
+          <pre id="template-lines" class="gutter" aria-hidden="true">1</pre>
+          <textarea id="template" wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off"></textarea>
+        </div>
+      </div>
+      <div role="tabpanel" id="panel-values" aria-labelledby="tab-values" class="panel" hidden>
+        <label for="values" class="visually-hidden">Values, a TOML table with one key per parameter</label>
+        <div class="editor">
+          <pre id="values-lines" class="gutter" aria-hidden="true">1</pre>
+          <textarea id="values" wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off"></textarea>
+        </div>
+        <div class="values-tools">
+          <button type="button" id="starter" class="small">Starter values</button>
+          <details class="parameters">
+            <summary>Parameters (<span id="parameter-count">0</span>)</summary>
+            <ul id="parameters"></ul>
+          </details>
+        </div>
+        <p class="hint">A string is a text, an integer an integer, a table or an array a structured value, and <code>{ absent = true }</code> leaves out a key that may be absent.</p>
+      </div>
+      <section class="check" aria-labelledby="check-title">
+        <h2 id="check-title">Check</h2>
+        <p id="check-status">Not checked yet.</p>
+        <ul id="errors" class="errors"></ul>
+      </section>
+    </section>
+
+    <section id="view" class="view" aria-labelledby="view-title">
+      <h2 id="view-title" class="visually-hidden">View</h2>
+      <div class="tabs-row">
+        <div id="view-tabs" class="tabs" role="tablist" aria-label="View">
+          <button type="button" role="tab" id="tab-web" aria-controls="panel-web" aria-selected="true">Web</button>
+          <!-- Step 4 adds the Web terminal, Line mode and Raster tabs here. -->
+          <button type="button" role="tab" id="tab-json" aria-controls="panel-json" aria-selected="false" tabindex="-1">JSON</button>
+        </div>
+      </div>
+      <p id="stale" class="stale" hidden><strong>Out of date.</strong> The source does not check: this is the last document that did.</p>
+      <p id="nothing" class="nothing" hidden>Nothing to show yet: the source does not check.</p>
+      <div role="tabpanel" id="panel-web" aria-labelledby="tab-web" class="panel">
+        <div class="view-controls">
+          <fieldset>
+            <legend>Width class</legend>
+            <label><input type="radio" name="width" value="compact"> Compact (360 px)</label>
+            <label><input type="radio" name="width" value="medium" checked> Medium (720 px)</label>
+            <label><input type="radio" name="width" value="expanded"> Expanded (1024 px)</label>
+          </fieldset>
+          <fieldset>
+            <legend>Theme</legend>
+            <label><input type="radio" name="theme" value="light" checked> Light</label>
+            <label><input type="radio" name="theme" value="dark"> Dark</label>
+          </fieldset>
+        </div>
+        <div class="frame-scroll">
+          <div id="frame" class="frame" data-width="medium" data-theme="light">
+            <div id="web-host" class="web-host"></div>
+          </div>
+        </div>
+      </div>
+      <div role="tabpanel" id="panel-json" aria-labelledby="tab-json" class="panel" hidden>
+        <p class="hint">The filled document as a host would send it, as <code>manyui_json::encode</code> wrote it.</p>
+        <pre class="json" tabindex="0" aria-label="The filled document, manyui-document/1 JSON"><code id="json"></code></pre>
+      </div>
+
+      <section class="intents" aria-labelledby="intents-title">
+        <div class="tabs-row">
+          <h2 id="intents-title">Intents</h2>
+          <button type="button" id="clear-intents" class="small">Clear</button>
+        </div>
+        <p class="hint">What you do in the view, as the <code>manyui-intent/1</code> event a host would receive, newest first. Nothing is executed. In this version, edits of text entries are shown and not applied: the value stays the one the Values text gives. A secret entry's characters never reach the page; only their count does.</p>
+        <p id="intents-empty" class="empty">No intent yet.</p>
+        <ul id="intents" class="intent-list"></ul>
+      </section>
+    </section>
+  </div>
+</main>
+
+<footer class="foot">
+  <section aria-labelledby="revisions-title">
+    <h2 id="revisions-title">Revisions</h2>
+    <p>Every view is drawn by the real code compiled to WebAssembly, at these revisions, never by a re-implementation in the page:</p>
+    <ul>
+      <li>The page engine (template filler): <code>manyui-template</code>, <code>manyui-json</code> and <code>manyui-core</code> at <a href="https://github.com/ManyUI-rs/manyui-rs/commit/e0798cd3a236f9cae20b713a65850faeabaac010">manyui-rs <code>e0798cd</code></a>.</li>
+      <li>The Web view: <a href="https://github.com/ManyUI-rs/web/commit/1c7fbb7294a706cf32f2f0a3898e16a772bb8185">web <code>1c7fbb7</code></a>, with <code>manyui-core</code> at <code>ebb59d9</code> (package <code>manyui-web-1c7fbb7294a7</code>).</li>
+      <li>The examples: <code>crates/manyui-template/tests/fixtures/gallery</code> at manyui-rs <code>e0798cd</code>.</li>
+    </ul>
+    <p>Each file's SHA-256 and size: <a href="MANIFEST.md">the playground's manifest</a> and <a href="vendor/web/MANIFEST.md">the web package's manifest</a>.</p>
+  </section>
+  <section aria-labelledby="licences-title">
+    <h2 id="licences-title">Licences</h2>
+    <ul>
+      <li>ManyUI-rs, this page and its engine: MIT, <a href="../LICENSE">LICENSE</a>.</li>
+      <li>The web component (<code>vendor/web</code>): MIT, <a href="vendor/web/LICENSE">its LICENSE</a>.</li>
+      <li>The page engine is built with Rust crates under MIT, or MIT or Apache-2.0: serde, serde_json, toml and its parser crates, winnow, unicode-segmentation, unicode-bidi and zeroize, with what they bring.</li>
+      <li>No font is embedded in this version, and the page bundles no other JavaScript.</li>
+    </ul>
+  </section>
+</footer>
+</body>
+</html>
