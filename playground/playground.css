@@ -228,6 +228,11 @@ button.small { min-height: 44px; padding: .25rem .75rem; font-size: .9rem; }
 }
 .view[data-stale="true"] .frame,
 .view[data-stale="true"] .json { opacity: .55; }
+/* A view wider than the column scrolls in it. The Web view's scroller
+   takes the document's direction (main.ts): its frame opens at its inline
+   start, the right edge for a right-to-left screen, where its scroll bar
+   starts too. The others keep the page's: a terminal's cells and the
+   raster's pixels are already in visual order. */
 .frame-scroll { overflow-x: auto; }
 .frame {
   width: 100%;
@@ -296,9 +301,12 @@ button.small { min-height: 44px; padding: .25rem .75rem; font-size: .9rem; }
   background: var(--panel);
   font: var(--code);
 }
-/* Visual order: the characters as manyui-cli wrote them, left to right,
-   never reordered by the browser. */
+/* Logical order: each line a paragraph in the document's direction, the
+   pre's `dir` (main.ts). Visual order: the characters as manyui-cli wrote
+   them, left to right, never reordered by the browser, and aligned to the
+   right for a right-to-left document, where its lines start. */
 .lines.visual { unicode-bidi: bidi-override; direction: ltr; }
+.lines.visual[data-document-dir="rtl"] { text-align: right; }
 .view[data-stale="true"] .lines { opacity: .55; }
 
 /* The web terminal view (step 4c): the component's grid at a fixed size,

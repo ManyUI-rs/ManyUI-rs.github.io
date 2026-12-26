@@ -26,6 +26,14 @@ const RASTER_MODULE = new URL("../wasm/manyui_playground_raster.wasm", import.me
 const GALLERY = new URL("../gallery/", import.meta.url);
 const FIRST_EXAMPLE = "settings";
 const PAUSE_MS = 300;
+function documentDir(document) {
+  try {
+    const parsed = JSON.parse(document);
+    return typeof parsed === "object" && parsed !== null && parsed.dir === "rtl" ? "rtl" : "ltr";
+  } catch {
+    return "ltr";
+  }
+}
 function element(id, type) {
   const found = document.getElementById(id);
   if (!(found instanceof type)) {
@@ -102,6 +110,7 @@ async function start() {
   const stale = element("stale", HTMLElement);
   const nothing = element("nothing", HTMLElement);
   const frame = element("frame", HTMLElement);
+  const webScroll = element("web-scroll", HTMLElement);
   const webHost = element("web-host", HTMLElement);
   const jsonCode = element("json", HTMLElement);
   const linesText = element("lines", HTMLElement);
@@ -234,6 +243,11 @@ async function start() {
   const views = {
     "tab-web": {
       draw(document) {
+        const direction = documentDir(document);
+        if (webScroll.dir !== direction) {
+          webScroll.dir = direction;
+          webScroll.scrollLeft = 0;
+        }
         refused.last = null;
         if (!web.render(document)) {
           const refusal = refused.last;
@@ -250,6 +264,9 @@ async function start() {
       draw(document) {
         serial(async () => {
           const answer = await filler.lines(document, logical);
+          const direction = documentDir(document);
+          linesText.dir = logical ? direction : "ltr";
+          linesText.dataset.documentDir = direction;
           if ("lines" in answer) {
             linesText.textContent = answer.lines;
             linesError.hidden = true;

@@ -129,7 +129,7 @@ SPDX-License-Identifier: MIT
             <label><input type="radio" name="theme" value="dark"> Dark</label>
           </fieldset>
         </div>
-        <div class="frame-scroll">
+        <div id="web-scroll" class="frame-scroll" dir="ltr">
           <div id="frame" class="frame" data-width="medium" data-theme="light">
             <div id="web-host" class="web-host"></div>
           </div>
@@ -169,7 +169,7 @@ SPDX-License-Identifier: MIT
             <label><input type="radio" name="order" value="visual"> Visual</label>
           </fieldset>
         </div>
-        <p class="hint">The document as <code>manyui-cli</code> writes it. In logical order, each field is in its own bidirectional isolate, for a terminal that orders text itself, and here the browser orders it: a browser may order isolates in a <code>pre</code> differently from a terminal, so check right-to-left text in a terminal too. In visual order, the lines are as <code>manyui-cli</code> writes them for any other terminal, without formatting characters, and shown here as they are.</p>
+        <p class="hint">The document as <code>manyui-cli</code> writes it. In logical order, each field is in its own bidirectional isolate, for a terminal that orders text itself, and here the browser orders it, each line a paragraph in the document's direction (right to left for a document with <code>dir = "rtl"</code>): a browser may order isolates in a <code>pre</code> differently from a terminal, so check right-to-left text in a terminal too. In visual order, the lines are as <code>manyui-cli</code> writes them for any other terminal, already ordered and without formatting characters, and shown here as they are, left to right, aligned to the right for a right-to-left document.</p>
         <p id="lines-error" class="stale" hidden></p>
         <pre id="lines" class="lines" dir="ltr" tabindex="0" role="region" aria-label="Line mode: the document as manyui-cli writes it"></pre>
       </div>

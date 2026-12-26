@@ -9,7 +9,7 @@ Built by scripts/build-playground.sh (PG-31), each built twice and compared. MIT
 
 | Source | Revision |
 |---|---|
-| ManyUI-rs/manyui-rs.github.io | `44f650fdaa91e257078d7e87c3f24cceed84d329` |
+| ManyUI-rs/manyui-rs.github.io | `79be7396cfd54d10307e41904f27d50b7a1eb34b` |
 | manyui-cli, manyui-core, manyui-json, manyui-template (page engine) | `e0798cd3a236f9cae20b713a65850faeabaac010` |
 | manyui-core, manyui-json (raster module) | `e0798cd3a236f9cae20b713a65850faeabaac010` |
 | ManyUI-rs/manyui-raster (raster module, without its `private` feature) | `402cd52d9c6d6080ed40c0f25979d1c970828d9d` |
@@ -27,7 +27,7 @@ Budgets, with brotli -q 11 (PG-32): the page engine at most 524288 bytes, now 21
 | `js/editor.js` | `63e617867878f1bd6e672222730aa0925d5fc9c25976d8303371a37135164214` | 2882 | 1053 | 906 |
 | `js/filler.js` | `daa5b461edeaebd27d9c8072f09f024729cafdc7b958802587f86f2f86afd076` | 3989 | 1248 | 1062 |
 | `js/intents.js` | `049f2eb631b3fb9871c05b7bcd65f4ceecd994aae76cc9cabc9c9364e476c3f1` | 2647 | 937 | 788 |
-| `js/main.js` | `9c0c99bae30471c84467a0718e086a3309d726d14a55198d83b87a059f0e2cff` | 22917 | 6261 | 5433 |
+| `js/main.js` | `4da725a8d3ba4f629ff2453eb2e4b4de22d472b64d5c0310314ed667c18040a6` | 23523 | 6398 | 5572 |
 | `js/pretty.js` | `04409f429bf8bf9006e752ad89540782c8dd477c912ec6b30189101f96dcd363` | 1534 | 588 | 508 |
 | `js/raster.js` | `925c1f331aa361a25daa0cb613ba8b73420f13ce11f4bd34c033e5ce1cfb9b88` | 16716 | 4912 | 4265 |
 | `js/share.js` | `7de067a7574d6fc5189c3a606672184d0afc1908da16e7a1fc824e54580d2216` | 4466 | 1582 | 1403 |

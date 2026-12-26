@@ -10,6 +10,23 @@ All notable changes to the site are listed here. The format follows
 
 ## Unreleased
 
+### Fixed
+
+- Right-to-left documents in the playground (MUI-057). The Web view's
+  scroller was left to right and opened at its left edge, so that the
+  right-to-left example's frame, wider than the column at the Medium
+  width class, opened cut at its start, the right edge: its title read
+  "دادات". The scroller now takes the document's direction, opens at its
+  inline start, and opens there again when the direction changes. Line
+  mode's `pre` was always `dir="ltr"`: in logical order it now takes the
+  document's direction, each line a paragraph, right to left for a
+  right-to-left document; in visual order, whose lines are already
+  ordered, it stays left to right and is aligned to the right for a
+  right-to-left document. The hint says so. The Web terminal and Raster
+  views keep the page's direction: their cells and pixels are already in
+  visual order. The browser check covers both orders, both directions,
+  and the frame's start at the Expanded width class.
+
 ### Changed
 
 - The Web view follows the page's scheme (PG-05) through the web
