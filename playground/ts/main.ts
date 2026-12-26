@@ -8,7 +8,9 @@
 // lines by manyui-cli (Line mode) or as JSON. The page acts as a host that
 // shows every intent and executes none, but for the edits of text entries,
 // which it applies to an overlay over the values, as a product applies
-// them to its own (PG-03).
+// them to its own (PG-03), and for the commands of an example whose host
+// is simulated in the page (simulation.ts), which writes through the same
+// overlay.
 //
 // Everything is fetched from the site itself, by URLs relative to this
 // module, so that the page works under any base path (GitHub Pages serves
@@ -27,6 +29,8 @@ import { pretty } from "./pretty.js";
 import { RasterView } from "./raster.js";
 import { TerminalView } from "./webterminal.js";
 import { decodeShare, encodeShare, PREFIX, ShareError } from "./share.js";
+import { simulationFor } from "./simulation.js";
+import type { Simulation, SimulationHost } from "./simulation.js";
 import { Tabs } from "./tabs.js";
 
 /** The vendored web package's module (playground/vendor/web/README.md). */
@@ -69,6 +73,8 @@ interface Example {
   description: string;
   template: string;
   values: string;
+  /** The host simulated in the page for this example, if any. */
+  simulation?: string;
 }
 
 /** A view of the right column: it draws the last good document when open. */
@@ -223,12 +229,55 @@ async function start(): Promise<void> {
     const note = intents.add(event);
     if (event.type === "entry") {
       void serial(() => hostEntry(event, note));
+    } else {
+      simulation?.intent(event, note);
     }
   };
 
   // The page's scheme at load, as the Web terminal and Raster views read
   // it too (PG-05).
   const dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+
+  // A host simulated in the page, for an example that opts in
+  // (simulation.ts): it writes through the overlay, one revision a change.
+  const simulationBox = element("simulation", HTMLElement);
+  const simulationStatus = element("simulation-status", HTMLElement);
+  const simulationRun = element("simulation-run", HTMLButtonElement);
+  let simulation: Simulation | null = null;
+  const simulationHost: SimulationHost = {
+    apply: (values, said) => {
+      setOverlay({ ...overlay, ...values });
+      // Quiet: the state change is said instead of "No errors".
+      void update(true).then(() => {
+        if (said !== null) say(said);
+      });
+    },
+    edited: () => overlay,
+    status: (text, running) => {
+      simulationStatus.textContent = text;
+      simulationRun.textContent = running ? "Restart the simulated PLC" : "Run the simulated PLC";
+    },
+    say: (text) => say(text),
+  };
+  /** Stop the simulation of the example left, and make the one `example`
+   * names, stopped until the example is drawn. */
+  const leaveSimulation = (example: Example | null) => {
+    simulation?.stop("Stopped.");
+    simulation = example?.simulation ? simulationFor(example.simulation, simulationHost) : null;
+    simulationBox.hidden = simulation === null;
+  };
+  simulationRun.addEventListener("click", () => {
+    if (!simulation) return;
+    simulation.stop("Starting from the Values…");
+    // From the Values text: the edited values, the simulation's among
+    // them, are reset first.
+    setOverlay({});
+    const shown = good;
+    void update().then(() => {
+      if (simulation && good !== null && good !== shown) simulation.start(JSON.parse(good));
+    });
+  });
+
   const web = mount(webHost, {
     manyui,
     labels: { ...LABELS },
@@ -366,7 +415,7 @@ async function start(): Promise<void> {
   });
 
   /** Show the errors, or none; mark the drawing out of date if any. */
-  const show = (errors: FillError[]) => {
+  const show = (errors: FillError[], quiet = false) => {
     errorList.replaceChildren(...errors.map(errorItem));
     const outOfDate = errors.length > 0;
     viewSection.dataset.stale = String(outOfDate && good !== null);
@@ -379,7 +428,7 @@ async function start(): Promise<void> {
       say(`${sourceLabel(first)}${where}: ${first.message}`);
     } else {
       status.textContent = "No errors: the template and the values check.";
-      say("No errors: the view is up to date.");
+      if (!quiet) say("No errors: the view is up to date.");
     }
   };
 
@@ -457,7 +506,7 @@ async function start(): Promise<void> {
   };
 
   /** A good document: drawn in the open view, the intents' reference. */
-  const accept = (document: string) => {
+  const accept = (document: string, quiet = false) => {
     good = document;
     try {
       intents.document(JSON.parse(document));
@@ -465,7 +514,7 @@ async function start(): Promise<void> {
       intents.document(null);
     }
     drawn.clear();
-    show([]);
+    show([], quiet);
     if (fromLink) {
       sharedState.textContent = "It passes the check, and is drawn; it is still not an example of this site.";
     }
@@ -473,7 +522,7 @@ async function start(): Promise<void> {
   };
 
   /** Check and fill, then redraw the open view (PG-01). */
-  const update = () =>
+  const update = (quiet = false) =>
     serial(async () => {
       window.clearTimeout(timer);
       const mine = ++generation;
@@ -483,7 +532,7 @@ async function start(): Promise<void> {
         return;
       }
       if ("document" in answer) {
-        accept(answer.document);
+        accept(answer.document, quiet);
       } else {
         show([answer.error]);
       }
@@ -532,10 +581,21 @@ async function start(): Promise<void> {
     window.clearTimeout(timer);
     timer = window.setTimeout(() => void update(), PAUSE_MS);
   };
-  template.textarea.addEventListener("input", later);
-  values.textarea.addEventListener("input", later);
+  // Editing the source stops a simulated host: its machine no longer
+  // matches what is typed (simulation.ts).
+  const edited = () => {
+    if (simulation?.running) {
+      simulation.stop("Stopped: the template or the Values were edited. Run it again to start from the Values.");
+    }
+    later();
+  };
+  template.textarea.addEventListener("input", edited);
+  values.textarea.addEventListener("input", edited);
 
   element("reset", HTMLButtonElement).addEventListener("click", () => {
+    if (simulation?.running) {
+      simulation.stop("Stopped by Reset: the view shows the Values again. Run it again to start from them.");
+    }
     setOverlay({});
     say("The edited values were reset: the view shows the Values text again.");
     void update();
@@ -631,6 +691,7 @@ async function start(): Promise<void> {
       }),
     );
     leaveLink();
+    leaveSimulation(example);
     template.value = templateText ?? "";
     values.value = valuesText ?? "";
     setOverlay({});
@@ -639,7 +700,12 @@ async function start(): Promise<void> {
     }
     button?.setAttribute("aria-current", "true");
     examplesStatus.textContent = `Open: ${example.label}.`;
+    const shown = good;
     await update();
+    // Only from this example's document, once it is drawn.
+    if (simulation && good !== null && good !== shown) {
+      simulation.start(JSON.parse(good));
+    }
   };
 
   /**
@@ -658,6 +724,8 @@ async function start(): Promise<void> {
       values.value = source.values;
       setOverlay({});
       fromLink = true;
+      // A shared link is no example of this site: no simulated host.
+      leaveSimulation(null);
       good = null;
       for (const other of examples.querySelectorAll("button[aria-current]")) {
         other.removeAttribute("aria-current");
