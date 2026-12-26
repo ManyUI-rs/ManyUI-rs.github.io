@@ -41,8 +41,32 @@ export class Editor {
       const point = text.codePointAt(offset) ?? 0;
       offset += point > 65535 ? 2 : 1;
     }
+    this.placeAt(offset);
+  }
+  goToKey(name) {
+    const text = this.textarea.value;
+    const key = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const spelled = `(?:${key}|"${key}"|'${key}')`;
+    const pattern = new RegExp(`^([ \\t]*)(?:${spelled}[ \\t]*[=.]|\\[\\[?[ \\t]*${spelled}[ \\t]*[\\].])`, "m");
+    const match = pattern.exec(text);
+    if (!match) {
+      this.placeAt(text.length);
+      return false;
+    }
+    this.placeAt(match.index + (match[1]?.length ?? 0));
+    return true;
+  }
+  placeAt(offset) {
+    const text = this.textarea.value;
+    offset = Math.max(0, Math.min(offset, text.length));
     this.textarea.focus();
     this.textarea.setSelectionRange(offset, offset);
+    let line = 1;
+    for (let at = text.indexOf(`
+`);at >= 0 && at < offset; at = text.indexOf(`
+`, at + 1)) {
+      line++;
+    }
     const height = parseFloat(getComputedStyle(this.textarea).lineHeight);
     if (Number.isFinite(height) && height > 0) {
       const top = (line - 1) * height;

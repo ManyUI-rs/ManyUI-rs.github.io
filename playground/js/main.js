@@ -6,6 +6,7 @@ import { Editor } from "./editor.js";
 import { Filler } from "./filler.js";
 import { IntentsPane } from "./intents.js";
 import { pretty } from "./pretty.js";
+import { decodeShare, encodeShare, PREFIX, ShareError } from "./share.js";
 import { Tabs } from "./tabs.js";
 const WEB_PACKAGE = "manyui_web-1c7fbb7294a7-core-ebb59d91b0ab.wasm";
 const WEB_MODULE = new URL(`../vendor/web/${WEB_PACKAGE}`, import.meta.url);
@@ -26,8 +27,14 @@ function sourceLabel(error) {
       return "Template";
     case "values":
       return "Values";
+    case "overlay":
+      return "Edited values";
     case "fill":
       return "Filling";
+    case "intent":
+      return "Intent";
+    case "lines":
+      return "Line mode";
     case "document":
       return "Document";
     default:
@@ -85,11 +92,20 @@ async function start() {
   const frame = element("frame", HTMLElement);
   const webHost = element("web-host", HTMLElement);
   const jsonCode = element("json", HTMLElement);
+  const linesText = element("lines", HTMLElement);
+  const linesError = element("lines-error", HTMLElement);
   const parameterList = element("parameters", HTMLUListElement);
   const parameterCount = element("parameter-count", HTMLElement);
   const examples = element("examples", HTMLUListElement);
   const exampleCount = element("example-count", HTMLElement);
   const examplesStatus = element("examples-status", HTMLElement);
+  const overlayBox = element("overlay", HTMLElement);
+  const overlayList = element("overlay-list", HTMLElement);
+  const overlayBadge = element("overlay-badge", HTMLElement);
+  const shared = element("shared", HTMLElement);
+  const sharedState = element("shared-state", HTMLElement);
+  const shareBox = element("share-box", HTMLElement);
+  const shareLink = element("share-link", HTMLInputElement);
   const template = new Editor(element("template", HTMLTextAreaElement), element("template-lines", HTMLElement));
   const values = new Editor(element("values", HTMLTextAreaElement), element("values-lines", HTMLElement));
   const intents = new IntentsPane(element("intents", HTMLUListElement), element("intents-empty", HTMLElement));
@@ -100,7 +116,18 @@ async function start() {
   let generation = 0;
   let timer = 0;
   let announced = "";
+  let overlay = {};
+  let revision = 0;
+  let fromLink = false;
   const refused = { last: null };
+  let chain = Promise.resolve();
+  const serial = (job) => {
+    const run = chain.then(job);
+    chain = run.catch(() => {
+      return;
+    });
+    return run;
+  };
   const say = (text) => {
     if (text !== announced) {
       announced = text;
@@ -112,11 +139,17 @@ async function start() {
     manyui,
     labels: { ...LABELS },
     externalOrigins: [],
-    onIntent: (event) => intents.add(event),
+    onIntent: (event) => {
+      const note = intents.add(event);
+      if (event.type === "entry") {
+        serial(() => hostEntry(event, note));
+      }
+    },
     onError: (refusal) => {
       refused.last = refusal;
     }
   });
+  let logical = true;
   const views = {
     "tab-web": {
       draw(document) {
@@ -125,6 +158,21 @@ async function start() {
           const refusal = refused.last;
           show([webError(refusal ?? { code: "refused" })]);
         }
+      }
+    },
+    "tab-lines": {
+      draw(document) {
+        serial(async () => {
+          const answer = await filler.lines(document, logical);
+          if ("lines" in answer) {
+            linesText.textContent = answer.lines;
+            linesError.hidden = true;
+          } else {
+            linesText.textContent = "";
+            linesError.textContent = `${sourceLabel(answer.error)}: ${answer.error.message}`;
+            linesError.hidden = false;
+          }
+        });
       }
     },
     "tab-json": {
@@ -143,6 +191,16 @@ async function start() {
     }
   };
   const viewTabs = new Tabs(element("view-tabs", HTMLElement), () => drawOpen());
+  for (const input of document.querySelectorAll('input[name="order"]')) {
+    input.addEventListener("change", () => {
+      if (!input.checked)
+        return;
+      logical = input.value === "logical";
+      linesText.classList.toggle("visual", !logical);
+      drawn.delete("tab-lines");
+      drawOpen();
+    });
+  }
   const webError = (refusal) => ({
     source: "document",
     message: `the web view refused the document: ${refusal.code}${refusal.widget ? ` (widget \`${refusal.widget}\`)` : ""}`
@@ -167,7 +225,7 @@ async function start() {
     const item = document.createElement("li");
     const where = error.line !== undefined ? `, line ${error.line}, column ${error.column ?? 1}` : "";
     const text = `${sourceLabel(error)}${where}: ${error.message}`;
-    const editor = error.source === "template" ? template : error.source === "values" || error.source === "fill" ? values : null;
+    const editor = error.source === "template" ? template : error.source === "values" || error.source === "fill" || error.source === "overlay" ? values : null;
     if (!editor) {
       item.textContent = text;
       return item;
@@ -179,6 +237,10 @@ async function start() {
       sourceTabs.select(editor === template ? "tab-template" : "tab-values");
       if (error.line !== undefined) {
         editor.goTo(error.line, error.column ?? 1);
+      } else if (error.parameter !== undefined && editor === values) {
+        if (!values.goToKey(error.parameter)) {
+          say(`The Values have no key \`${error.parameter}\`: the caret is at their end.`);
+        }
       } else {
         editor.textarea.focus();
       }
@@ -196,25 +258,49 @@ async function start() {
       item.append(name, `: ${parameter.takes}`);
       return item;
     }));
+    const names = new Set(list.map((parameter) => parameter.name));
+    const kept = Object.fromEntries(Object.entries(overlay).filter(([name]) => names.has(name)));
+    if (Object.keys(kept).length !== Object.keys(overlay).length) {
+      setOverlay(kept);
+    }
   };
-  const update = async () => {
+  const setOverlay = (next) => {
+    overlay = next;
+    const entries = Object.entries(overlay);
+    overlayBox.hidden = entries.length === 0;
+    overlayBadge.hidden = entries.length === 0;
+    overlayList.replaceChildren(...entries.map(([name, value]) => {
+      const item = document.createElement("li");
+      const code = document.createElement("code");
+      code.textContent = `${name} = ${JSON.stringify(value)}`;
+      item.append(code);
+      return item;
+    }));
+  };
+  const accept = (document) => {
+    good = document;
+    try {
+      intents.document(JSON.parse(document));
+    } catch {
+      intents.document(null);
+    }
+    drawn.clear();
+    show([]);
+    if (fromLink) {
+      sharedState.textContent = "It passes the check, and is drawn; it is still not an example of this site.";
+    }
+    drawOpen();
+  };
+  const update = () => serial(async () => {
     window.clearTimeout(timer);
     const mine = ++generation;
     const templateText = template.value;
-    const answer = await filler.fill(templateText, values.value);
+    const answer = await filler.fill(templateText, values.value, { overlay, revision: ++revision });
     if (mine !== generation) {
       return;
     }
     if ("document" in answer) {
-      good = answer.document;
-      try {
-        intents.document(JSON.parse(good));
-      } catch {
-        intents.document(null);
-      }
-      drawn.clear();
-      show([]);
-      drawOpen();
+      accept(answer.document);
     } else {
       show([answer.error]);
     }
@@ -226,6 +312,29 @@ async function start() {
         showParameters(list.parameters);
       }
     }
+  });
+  const hostEntry = async (event, note) => {
+    if (good === null) {
+      note("Not applied: nothing is drawn.");
+      return;
+    }
+    const answer = await filler.entry({
+      template: template.value,
+      values: values.value,
+      overlay,
+      revision: ++revision,
+      document: good,
+      intent: event
+    });
+    if ("error" in answer) {
+      show([answer.error]);
+      note(`Not applied: ${answer.error.message}.`);
+      return;
+    }
+    const outcome = answer.entry;
+    setOverlay(outcome.overlay);
+    accept(outcome.document);
+    note(outcome.refused ? `Refused by the page, acting as the host (${outcome.refused.code}): the screen is answered unchanged, at revision ${revision}.` : `Applied by the page, acting as the host, to \`${outcome.parameter ?? "?"}\` in the edited values${outcome.clipped ? ", clipped to the entry's maximum length" : ""}; answered at revision ${revision}.`);
   };
   const later = () => {
     window.clearTimeout(timer);
@@ -233,6 +342,11 @@ async function start() {
   };
   template.textarea.addEventListener("input", later);
   values.textarea.addEventListener("input", later);
+  element("reset", HTMLButtonElement).addEventListener("click", () => {
+    setOverlay({});
+    say("The edited values were reset: the view shows the Values text again.");
+    update();
+  });
   const sizes = document.querySelectorAll('input[name="width"]');
   for (const input of sizes) {
     input.addEventListener("change", () => {
@@ -276,6 +390,32 @@ async function start() {
     }
   });
   element("clear-intents", HTMLButtonElement).addEventListener("click", () => intents.clear());
+  element("share", HTMLButtonElement).addEventListener("click", async () => {
+    try {
+      const fragment = await encodeShare(template.value, values.value);
+      history.replaceState(null, "", `#${fragment}`);
+      shareLink.value = location.href;
+      shareBox.hidden = false;
+      try {
+        await navigator.clipboard.writeText(location.href);
+        say("The link is in the address bar, and was copied.");
+      } catch {
+        shareLink.focus();
+        shareLink.select();
+        say("The link is in the address bar and below, selected to copy.");
+      }
+    } catch (error) {
+      say(`The source cannot be shared: ${error instanceof Error ? error.message : String(error)}.`);
+    }
+  });
+  const leaveLink = () => {
+    fromLink = false;
+    shared.hidden = true;
+    shareBox.hidden = true;
+    if (location.hash !== "") {
+      history.replaceState(null, "", location.pathname + location.search);
+    }
+  };
   const open = async (example, button) => {
     const [templateText, valuesText] = await Promise.all([example.template, example.values].map(async (name) => {
       const response = await fetch(new URL(name, GALLERY));
@@ -284,8 +424,10 @@ async function start() {
       }
       return response.text();
     }));
+    leaveLink();
     template.value = templateText ?? "";
     values.value = valuesText ?? "";
+    setOverlay({});
     for (const other of examples.querySelectorAll("button[aria-current]")) {
       other.removeAttribute("aria-current");
     }
@@ -293,6 +435,34 @@ async function start() {
     examplesStatus.textContent = `Open: ${example.label}.`;
     await update();
   };
+  const openLink = async () => {
+    if (!location.hash.startsWith(`#${PREFIX}`)) {
+      return false;
+    }
+    shared.hidden = false;
+    try {
+      const source = await decodeShare(location.hash.slice(1));
+      template.value = source.template;
+      values.value = source.values;
+      setOverlay({});
+      fromLink = true;
+      good = null;
+      for (const other of examples.querySelectorAll("button[aria-current]")) {
+        other.removeAttribute("aria-current");
+      }
+      examplesStatus.textContent = "";
+      sharedState.textContent = "An unchecked draft, until it passes the check.";
+      say("Shown from a shared link, not an example of this site.");
+      await update();
+      return true;
+    } catch (error) {
+      fromLink = false;
+      sharedState.textContent = `The shared link was refused, and nothing of it was loaded: ${error instanceof ShareError ? error.message : "it could not be read"}.`;
+      say("The shared link was refused.");
+      return false;
+    }
+  };
+  window.addEventListener("hashchange", () => void openLink());
   const response = await fetch(new URL("index.json", GALLERY));
   if (!response.ok) {
     throw new Error(`fetching the gallery failed (${response.status})`);
@@ -319,9 +489,17 @@ async function start() {
     return item;
   }));
   boot.hidden = true;
+  if (await openLink()) {
+    return;
+  }
   const first = index.examples.find((example) => example.id === FIRST_EXAMPLE) ?? index.examples[0];
   if (first) {
+    const notice = shared.hidden ? null : sharedState.textContent;
     await open(first, buttons.get(first.id) ?? null);
+    if (notice !== null) {
+      shared.hidden = false;
+      sharedState.textContent = notice;
+    }
   } else {
     await update();
   }

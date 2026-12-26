@@ -18,18 +18,20 @@ export class IntentsPane {
     const shown = this.#redacted(event);
     const code = document.createElement("pre");
     code.textContent = JSON.stringify(shown.event, null, 2);
-    item.append(code);
-    if (shown.note) {
-      const note = document.createElement("p");
-      note.className = "note";
-      note.textContent = shown.note;
-      item.append(note);
-    }
+    const note = document.createElement("p");
+    note.className = "note";
+    note.textContent = shown.note;
+    note.hidden = shown.note === "";
+    item.append(code, note);
     this.#list.prepend(item);
     while (this.#list.childElementCount > KEEP) {
       this.#list.lastElementChild?.remove();
     }
     this.#empty.hidden = true;
+    return (text) => {
+      note.textContent = text;
+      note.hidden = text === "";
+    };
   }
   clear() {
     this.#list.replaceChildren();
@@ -49,10 +51,7 @@ export class IntentsPane {
         note: `A secret entry: only the count of characters is shown (${count}).`
       };
     }
-    return {
-      event,
-      note: "Not applied: in this version the page shows text entry edits and does not apply them, so the value stays the one the Values text gives."
-    };
+    return { event, note: "Sent to the page, acting as the host…" };
   }
 }
 function widgetTypes(document) {
