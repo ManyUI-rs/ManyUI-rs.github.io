@@ -2,7 +2,7 @@
   "format": "manyui-playground-gallery/1",
   "source": {
     "repository": "ManyUI-rs/manyui-rs",
-    "revision": "e0798cd3a236f9cae20b713a65850faeabaac010",
+    "revision": "fa4ca2873e1a98182f2ef03151abdbd42e85888e",
     "path": "crates/manyui-template/tests/fixtures/gallery"
   },
   "examples": [
@@ -103,6 +103,38 @@
       "description": "A notice screen: a planned maintenance window, its details and one way on, with Enter.",
       "template": "notice.toml",
       "values": "notice.values.toml"
+    },
+    {
+      "id": "packml",
+      "label": "PackML",
+      "description": "A supervisory screen of a fictitious packaging machine after the PackML state model (ISA-TR88.00.02): its state and stack light, its unit mode, its speed and setpoint, its counts, and the nine PackML commands, each enabled by the host only where the state allows it; a mock-up, never a safety function, since a real emergency stop is hard-wired.",
+      "template": "packml.toml",
+      "values": "packml.values.toml",
+      "simulation": "packml"
+    },
+    {
+      "id": "packml.aborted",
+      "label": "PackML (aborted variant)",
+      "description": "The PackML machine Aborted during batch 4: only Clear is enabled, then Reset from Stopped.",
+      "template": "packml.toml",
+      "values": "packml.aborted.values.toml",
+      "simulation": "packml"
+    },
+    {
+      "id": "packml.execute",
+      "label": "PackML (execute variant)",
+      "description": "The PackML machine in Execute, producing batch 4: Stop, Hold, Suspend and Abort are enabled, and the unit mode cannot change.",
+      "template": "packml.toml",
+      "values": "packml.execute.values.toml",
+      "simulation": "packml"
+    },
+    {
+      "id": "packml.held",
+      "label": "PackML (held variant)",
+      "description": "The PackML machine Held during batch 4: Unhold resumes production, and the availability falls while it waits.",
+      "template": "packml.toml",
+      "values": "packml.held.values.toml",
+      "simulation": "packml"
     },
     {
       "id": "right-to-left",

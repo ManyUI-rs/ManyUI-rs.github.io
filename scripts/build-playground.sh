@@ -94,6 +94,12 @@ web=$(sed -n 's/^| ManyUI-rs\/web | `\([0-9a-f]*\)` |$/\1/p' playground/vendor/w
 [ -n "$web" ] || fail "playground/vendor/web/MANIFEST.md names no web revision"
 grep -q "manyui-rs/commit/$manyui_rs" playground/index.html \
     || fail "playground/index.html does not show manyui-rs $manyui_rs"
+# The gallery's revision (scripts/gallery.py): the pin, or a later commit
+# that changes only fixtures and tests, which gallery.py check verifies.
+gallery=$(sed -n 's/^GALLERY_REVISION = "\([0-9a-f]*\)"$/\1/p' scripts/gallery.py)
+[ -n "$gallery" ] || gallery=$manyui_rs
+grep -q "manyui-rs/commit/$gallery" playground/index.html \
+    || fail "playground/index.html does not show the gallery's manyui-rs $gallery"
 grep -q "web/commit/$web" playground/index.html \
     || fail "playground/index.html does not show web $web"
 web_module=$(sed -n 's/^const WEB_PACKAGE = "\([^"]*\)";$/\1/p' playground/ts/main.ts)
