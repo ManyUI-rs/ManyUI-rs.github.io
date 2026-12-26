@@ -10,6 +10,16 @@ All notable changes to the site are listed here. The format follows
 
 ## Unreleased
 
+### Added
+
+- The Web view draws OK and Back (MUI-052), with web's `rtl-fixes`: the
+  page mounts the component with `onOutcome`, so that Back, and OK on a
+  screen without choices, are drawn, and shows their outcome in words in
+  the intents pane, as the Raster view's. OK gives the intent of the first
+  enabled choice, which the Web view marks current. The browser check
+  covers both on the right-to-left example. It needs the web package built
+  from `rtl-fixes` vendored first (`vendor/web/README.md`).
+
 ### Fixed
 
 - Right-to-left documents in the playground (MUI-057). The Web view's
