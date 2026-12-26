@@ -12,6 +12,17 @@ All notable changes to the site are listed here. The format follows
 
 ### Added
 
+- The playground's step 4a (MUI-067): the page acts as the host of the
+  text entries it draws, with the edited values in an overlay next to
+  the Values tab and Reset (PG-03, PG-13); Share, with the template and
+  the values in the URL's fragment, bounded when opened (PG-06, PG-15);
+  the Line mode tab, drawn by manyui-cli (PG-23); a Values error puts
+  the caret on its parameter's key.
+- The page engine's `playground_entry` and `playground_lines` exports,
+  and the overlay in `playground_fill`; manyui-cli at manyui-rs
+  `e0798cd`.
+- A browser check for the build machine, `tests/playground-check.mjs`;
+  node and Chromium in `nix/shell.nix`.
 - The playground (MUI-067, step 3), at `playground/`: a template and its
   values in the Template and Values tabs, the filled document in the Web
   and JSON tabs, the intents pane, and the gallery of examples. The Web
