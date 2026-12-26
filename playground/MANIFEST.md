@@ -9,11 +9,11 @@ Built by scripts/build-playground.sh (PG-31), each built twice and compared. MIT
 
 | Source | Revision |
 |---|---|
-| ManyUI-rs/manyui-rs.github.io | `f876923d3be3711776086ae4b6ee3c04112f0a16` |
+| ManyUI-rs/manyui-rs.github.io | `b06dbfdab37d105699bbc86c6cca7f3a378f6e2e` |
 | manyui-cli, manyui-core, manyui-json, manyui-template (page engine) | `e0798cd3a236f9cae20b713a65850faeabaac010` |
 | manyui-core, manyui-json (raster module) | `e0798cd3a236f9cae20b713a65850faeabaac010` |
 | ManyUI-rs/manyui-raster (raster module, without its `private` feature) | `402cd52d9c6d6080ed40c0f25979d1c970828d9d` |
-| ManyUI-rs/web (vendor/web, unchanged) | `f82c81c0c28dad856d5d456c0b34904a4766d5b8` |
+| ManyUI-rs/web (vendor/web, unchanged) | `94bdf0e031085821ceb45d19fa422716983f6728` |
 | ManyUI-rs/webterminal (vendor/webterminal, unchanged), with manyui-core, manyui-json, manyui-tui at `e0798cd3a236f9cae20b713a65850faeabaac010` | `a041f166c4a1c481288a316b9acb58929d3a44e8` |
 | rustc | `rustc 1.100.1 (20ddd0171 2026-11-25) (built from a source tarball)` |
 | bun | `1.4.5` |
@@ -27,7 +27,7 @@ Budgets, with brotli -q 11 (PG-32): the page engine at most 524288 bytes, now 21
 | `js/editor.js` | `63e617867878f1bd6e672222730aa0925d5fc9c25976d8303371a37135164214` | 2882 | 1053 | 906 |
 | `js/filler.js` | `daa5b461edeaebd27d9c8072f09f024729cafdc7b958802587f86f2f86afd076` | 3989 | 1248 | 1062 |
 | `js/intents.js` | `049f2eb631b3fb9871c05b7bcd65f4ceecd994aae76cc9cabc9c9364e476c3f1` | 2647 | 937 | 788 |
-| `js/main.js` | `e25dec7922cb3955b59ef19e3876c2dddab7c1f64e776c2e741c84b6678df51e` | 20858 | 5782 | 5015 |
+| `js/main.js` | `3f671fa5f17f410160dc7dcee95c80d0f4b3dd3892a1fe6b5092ccfce52710ce` | 20993 | 5820 | 5033 |
 | `js/pretty.js` | `04409f429bf8bf9006e752ad89540782c8dd477c912ec6b30189101f96dcd363` | 1534 | 588 | 508 |
 | `js/raster.js` | `925c1f331aa361a25daa0cb613ba8b73420f13ce11f4bd34c033e5ce1cfb9b88` | 16716 | 4912 | 4265 |
 | `js/share.js` | `7de067a7574d6fc5189c3a606672184d0afc1908da16e7a1fc824e54580d2216` | 4466 | 1582 | 1403 |
