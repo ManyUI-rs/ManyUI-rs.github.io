@@ -6,6 +6,7 @@ import { Editor } from "./editor.js";
 import { Filler } from "./filler.js";
 import { IntentsPane } from "./intents.js";
 import { pretty } from "./pretty.js";
+import { RasterView } from "./raster.js";
 import { decodeShare, encodeShare, PREFIX, ShareError } from "./share.js";
 import { Tabs } from "./tabs.js";
 const WEB_PACKAGE = "manyui_web-f82c81c0c28d-core-ebb59d91b0ab.wasm";
@@ -17,6 +18,7 @@ const INSTRUMENTS = {
   isolation: "page"
 };
 const ENGINE_MODULE = new URL("../wasm/manyui_playground.wasm", import.meta.url);
+const RASTER_MODULE = new URL("../wasm/manyui_playground_raster.wasm", import.meta.url);
 const GALLERY = new URL("../gallery/", import.meta.url);
 const FIRST_EXAMPLE = "settings";
 const PAUSE_MS = 300;
@@ -141,17 +143,18 @@ async function start() {
     }
   };
   const sourceTabs = new Tabs(element("source-tabs", HTMLElement));
+  const received = (event) => {
+    const note = intents.add(event);
+    if (event.type === "entry") {
+      serial(() => hostEntry(event, note));
+    }
+  };
   const web = mount(webHost, {
     manyui,
     labels: { ...LABELS },
     externalOrigins: [],
     instruments: INSTRUMENTS,
-    onIntent: (event) => {
-      const note = intents.add(event);
-      if (event.type === "entry") {
-        serial(() => hostEntry(event, note));
-      }
-    },
+    onIntent: received,
     onError: (refusal) => {
       if (refusal.code.startsWith("instruments.")) {
         const widget = refusal.widget ? ` (widget \`${refusal.widget}\`)` : "";
@@ -163,6 +166,21 @@ async function start() {
     }
   });
   let logical = true;
+  const raster = new RasterView(RASTER_MODULE, { onIntent: received, onNote: (text) => intents.note(text), say }, {
+    panel: element("panel-raster", HTMLElement),
+    stage: element("raster-stage", HTMLElement),
+    canvas: element("raster-canvas", HTMLCanvasElement),
+    status: element("raster-status", HTMLElement),
+    error: element("raster-error", HTMLElement),
+    scale: element("raster-scale", HTMLElement),
+    size: element("raster-size", HTMLSelectElement),
+    custom: element("raster-custom", HTMLElement),
+    width: element("raster-width", HTMLInputElement),
+    height: element("raster-height", HTMLInputElement),
+    tree: element("raster-tree", HTMLElement),
+    notices: element("font-notices", HTMLDetailsElement),
+    noticesList: element("font-notices-list", HTMLElement)
+  });
   const views = {
     "tab-web": {
       draw(document) {
@@ -186,6 +204,11 @@ async function start() {
             linesError.hidden = false;
           }
         });
+      }
+    },
+    "tab-raster": {
+      draw(document) {
+        raster.draw(document);
       }
     },
     "tab-json": {
