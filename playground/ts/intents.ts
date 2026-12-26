@@ -2,12 +2,16 @@
  * SPDX-License-Identifier: MIT */
 
 // The intents pane (PG-03): each `manyui-intent/1` event the view gives,
-// as JSON, newest first. Nothing is executed: the page shows what a host
+// as JSON, newest first, the Web and Raster views alike; and, in words,
+// what the raster view gives that is no event (OK's confirm, Back's
+// cancel), which a host handles itself. Nothing is executed: the page shows what a host
 // would receive. Only the edits of text entries are acted on, by the page
 // acting as the host (main.ts), and their note says what it did.
 //
-// Secret entries (PG-13, MUI-047): the web component never makes a secret
-// entry editable, so no event carries its characters. Should one ever
+// Secret entries (PG-13, MUI-047): neither the web component nor the
+// raster view makes a secret entry editable (the raster module also drops
+// an edit naming anything but a text entry), so no event carries its
+// characters. Should one ever
 // name a secret entry, its text is replaced by its count before it is
 // shown, and the text itself is dropped.
 
@@ -52,6 +56,21 @@ export class IntentsPane {
       note.textContent = text;
       note.hidden = text === "";
     };
+  }
+
+  /** Show what a view gave that is no manyui-intent/1 event, such as the
+   * raster view's OK or Back, which a host handles itself. */
+  note(text: string): void {
+    const item = document.createElement("li");
+    const note = document.createElement("p");
+    note.className = "note";
+    note.textContent = text;
+    item.append(note);
+    this.#list.prepend(item);
+    while (this.#list.childElementCount > KEEP) {
+      this.#list.lastElementChild?.remove();
+    }
+    this.#empty.hidden = true;
   }
 
   clear(): void {
