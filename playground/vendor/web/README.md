@@ -14,8 +14,8 @@ This directory is the package `manyui-web-94bdf0e03108` of
   default), with manyui-core and manyui-json at
   `ebb59d91b0ab3d66ae9f3dfce0bd0bab42a13c24`, by web's
   `scripts/package.sh`;
-- built by the build machine from a fresh clone at that commit; its
-  `MANIFEST.md` has the SHA-256
+- the same bytes as the directory `manyui-web-94bdf0e03108/` of web's
+  `packages` branch (commit `5d98465`); its `MANIFEST.md` has the SHA-256
   `7003824b75955159728e1169a9e35108ed1131028abd1a4adb1db2da53932c7c`;
 - every file checked against its `MANIFEST.md` by
   `python3 -I scripts/verify-playground.py`, which the deploy workflow
