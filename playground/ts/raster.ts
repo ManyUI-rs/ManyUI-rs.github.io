@@ -425,7 +425,7 @@ export class RasterView {
     }
     if (!this.#loading) {
       const status = this.#at.status;
-      status.textContent = "Loading the raster renderer: one module of about 2 MiB, its fonts included, loaded once…";
+      status.textContent = "Loading the raster renderer: one module of a few megabytes with its embedded fonts, fetched once…";
       status.hidden = false;
       this.#loading = RasterModule.load(this.#url).then(
         (module) => {
