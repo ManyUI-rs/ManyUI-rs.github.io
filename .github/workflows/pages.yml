@@ -23,7 +23,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       # The playground (MUI-067) is published only as built and described
-      # by its manifests: the vendored web package and the built files
+      # by its manifests: the vendored web and web terminal packages (a
+      # placeholder vendor/webterminal/ fails the check) and the built files
       # (scripts/build-playground.sh, run on the build machine), and the
       # gallery's index as its copies give it.
       - name: Check the playground
@@ -40,6 +41,7 @@ jobs:
           cp playground/index.html playground/playground.css playground/MANIFEST.md _site/playground/
           cp -R playground/js playground/wasm playground/gallery _site/playground/
           cp -R playground/vendor/web _site/playground/vendor/
+          cp -R playground/vendor/webterminal _site/playground/vendor/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

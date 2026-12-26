@@ -10,7 +10,7 @@ SPDX-License-Identifier: MIT
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <title>Playground · ManyUI-rs</title>
-<meta name="description" content="Edit a ManyUI-rs document template and its values, and see the document drawn by the real web and raster renderers, in your browser.">
+<meta name="description" content="Edit a ManyUI-rs document template and its values, and see the document drawn by the real web, terminal and raster renderers, in your browser.">
 <link rel="icon" type="image/svg+xml" href="../assets/manyui-avatar.svg">
 <link rel="stylesheet" href="vendor/web/manyui-web.css">
 <link rel="stylesheet" href="playground.css">
@@ -30,7 +30,7 @@ SPDX-License-Identifier: MIT
 <main id="main">
   <h1>Playground</h1>
   <div class="notice">
-    <p><strong>A demonstration, acting as the host.</strong> Edit a <code>manyui-template/1</code> template and its values on the left; the right side shows the filled <code>manyui-document/1</code> document, drawn by the web renderer, as line mode writes it, by the raster renderer of KMS and the desktop, or as JSON. The page shows every intent and executes none, but for the edits of text entries: as a product would, it applies them to its own copy of the values, the edited values, and sends the screen again.</p>
+    <p><strong>A demonstration, acting as the host.</strong> Edit a <code>manyui-template/1</code> template and its values on the left; the right side shows the filled <code>manyui-document/1</code> document, drawn by the web renderer, by the terminal renderer as console cells, as line mode writes it, by the raster renderer of KMS and the desktop, or as JSON. The page shows every intent and executes none, but for the edits of text entries: as a product would, it applies them to its own copy of the values, the edited values, and sends the screen again.</p>
     <p>Everything runs in your browser. The page loads its files from this site only, sends nothing anywhere and stores nothing; a shared link holds the source in its fragment, which the browser never sends. It is on no product's trust path, and no product loads templates from it: a product embeds its screens in its own binary (<code>include_str!</code>).</p>
   </div>
 
@@ -107,7 +107,7 @@ SPDX-License-Identifier: MIT
       <div class="tabs-row">
         <div id="view-tabs" class="tabs" role="tablist" aria-label="View">
           <button type="button" role="tab" id="tab-web" aria-controls="panel-web" aria-selected="true">Web</button>
-          <!-- Step 4c adds the Web terminal tab here. -->
+          <button type="button" role="tab" id="tab-webterminal" aria-controls="panel-webterminal" aria-selected="false" tabindex="-1">Web terminal</button>
           <button type="button" role="tab" id="tab-lines" aria-controls="panel-lines" aria-selected="false" tabindex="-1">Line mode</button>
           <button type="button" role="tab" id="tab-raster" aria-controls="panel-raster" aria-selected="false" tabindex="-1">Raster</button>
           <button type="button" role="tab" id="tab-json" aria-controls="panel-json" aria-selected="false" tabindex="-1">JSON</button>
@@ -133,6 +133,31 @@ SPDX-License-Identifier: MIT
           <div id="frame" class="frame" data-width="medium" data-theme="light">
             <div id="web-host" class="web-host"></div>
           </div>
+        </div>
+      </div>
+      <div role="tabpanel" id="panel-webterminal" aria-labelledby="tab-webterminal" class="panel" hidden>
+        <div class="view-controls">
+          <fieldset>
+            <legend>Grid</legend>
+            <label for="terminal-size" class="visually-hidden">Columns and rows</label>
+            <select id="terminal-size">
+              <option value="80x24" selected>80 × 24, a terminal's default</option>
+              <option value="80x25">80 × 25, the Linux console in text mode</option>
+              <option value="100x30">100 × 30</option>
+              <option value="128x48">128 × 48, the Linux console at 1024 × 768</option>
+            </select>
+          </fieldset>
+          <fieldset>
+            <legend>Scheme</legend>
+            <label><input type="radio" name="terminal-scheme" value="light"> Light</label>
+            <label><input type="radio" name="terminal-scheme" value="dark" checked> Dark</label>
+          </fieldset>
+        </div>
+        <p class="hint">The document as <code>manyui-tui</code> draws it with the console profile, run in the page by the <code>webterminal</code> component: the same cells as the TUI at this size, in the 16 VGA colours. Like the Linux console font, it draws no character from U+0100 up but typographic punctuation: any other is a <code>?</code>, and a right-to-left run one placeholder such as <code>[Arabic, 12]</code> (<code>MissingGlyphs::Replace</code>, the TUI's default). Click the view to give it the keys, as in a terminal: Tab and Shift+Tab move between zones, the arrows, Page Up and Down, Home and End move or scroll, Enter acts, Escape leaves the screen; in a text entry, what you type goes to the page as edits; press Escape then Tab to leave the view. Text typed comes through the browser's keyboard, dead keys included; an input method's composition is not taken, as in a terminal.</p>
+        <p id="terminal-status" class="raster-status" role="status" hidden></p>
+        <p id="terminal-error" class="stale" role="alert" hidden></p>
+        <div class="frame-scroll">
+          <div id="terminal-host" class="terminal-host" data-scheme="dark" data-grid="" data-entry="" role="group" aria-label="Web terminal view: the keys go to the screen drawn"></div>
         </div>
       </div>
       <div role="tabpanel" id="panel-lines" aria-labelledby="tab-lines" class="panel" hidden>
@@ -217,17 +242,19 @@ SPDX-License-Identifier: MIT
     <ul>
       <li>The page engine (template filler, text entry host, Line mode): <code>manyui-template</code>, <code>manyui-json</code>, <code>manyui-cli</code> and <code>manyui-core</code> at <a href="https://github.com/ManyUI-rs/manyui-rs/commit/e0798cd3a236f9cae20b713a65850faeabaac010">manyui-rs <code>e0798cd</code></a>.</li>
       <li>The Web view: <a href="https://github.com/ManyUI-rs/web/commit/f82c81c0c28dad856d5d456c0b34904a4766d5b8">web <code>f82c81c</code></a>, with <code>manyui-core</code> at <code>ebb59d9</code> (package <code>manyui-web-f82c81c0c28d</code>).</li>
+      <li>The Web terminal view: <a href="https://github.com/ManyUI-rs/webterminal/commit/a041f166c4a1c481288a316b9acb58929d3a44e8">webterminal <code>a041f16</code></a>, with <code>manyui-core</code>, <code>manyui-json</code> and <code>manyui-tui</code> at manyui-rs <code>e0798cd</code> (package <code>manyui-webterminal-a041f166c4a1</code>); loaded when the Web terminal tab is first opened.</li>
       <li>The Web view's instruments: <a href="https://github.com/AnywidgetInstruments/anywidget-instruments-industrial/commit/aea871f9e9fb7b33a368b49752ca15300edb28fc">anywidget-instruments-industrial <code>aea871f</code></a>, with <a href="https://github.com/AnywidgetInstruments/anywidget-instruments/commit/516d3967f186a5bbc03f54454e44656a8288a5be">anywidget-instruments <code>516d396</code></a>, trait contract <code>0.1.0.dev0</code>, as the web package ships them in <code>vendor/web/instruments/</code>.</li>
       <li>The Raster view: <a href="https://github.com/ManyUI-rs/manyui-raster/commit/402cd52d9c6d6080ed40c0f25979d1c970828d9d">manyui-raster <code>402cd52</code></a>, with <code>manyui-core</code>, <code>manyui-gate</code>, <code>manyui-cli</code> and <code>manyui-json</code> at manyui-rs <code>e0798cd</code>, built without its <code>private</code> feature; a module of its own, loaded when the Raster tab is first opened.</li>
       <li>The examples: <code>crates/manyui-template/tests/fixtures/gallery</code> at manyui-rs <code>e0798cd</code>.</li>
     </ul>
-    <p>Each file's SHA-256 and size: <a href="MANIFEST.md">the playground's manifest</a> and <a href="vendor/web/MANIFEST.md">the web package's manifest</a>.</p>
+    <p>Each file's SHA-256 and size: <a href="MANIFEST.md">the playground's manifest</a>, <a href="vendor/web/MANIFEST.md">the web package's manifest</a> and <a href="vendor/webterminal/MANIFEST.md">the web terminal package's manifest</a>.</p>
   </section>
   <section aria-labelledby="licences-title">
     <h2 id="licences-title">Licences</h2>
     <ul>
       <li>ManyUI-rs, this page and its engine: MIT, <a href="../LICENSE">LICENSE</a>.</li>
       <li>The web component (<code>vendor/web</code>): MIT, <a href="vendor/web/LICENSE">its LICENSE</a>.</li>
+      <li>The web terminal component (<code>vendor/webterminal</code>): MIT, <a href="vendor/webterminal/LICENSE">its LICENSE</a>. Its module is built with ManyUI-rs's <code>manyui-core</code>, <code>manyui-json</code>, <code>manyui-tui</code> and <code>manyui-cli</code> (MIT), and with Rust crates under MIT, or MIT or Apache-2.0 (among them ratatui, cassowary, compact_str, castaway, lru, hashbrown, itertools, either, strum, unicode-segmentation, unicode-truncate, unicode-width, unicode-bidi, serde, serde_json, itoa, zmij and zeroize), under Zlib (foldhash), under Apache-2.0 or BSL-1.0 (ryu) and under the Unlicense or MIT (memchr); webterminal's Cargo.lock lists them all.</li>
       <li>The page engine is built with ManyUI-rs's <code>manyui-core</code>, <code>manyui-json</code>, <code>manyui-template</code> and <code>manyui-cli</code> (MIT), and with Rust crates under MIT, or MIT or Apache-2.0: serde, serde_json, toml and its parser and writer crates, winnow, indexmap, hashbrown, unicode-segmentation, unicode-bidi and zeroize, with what they bring (engine/Cargo.lock lists them all).</li>
       <li>The instruments of the Web view (<code>vendor/web/instruments</code>): anywidget-instruments-industrial and anywidget-instruments, BSD 3-Clause, <a href="vendor/web/instruments/LICENSE">its LICENSE</a>, <a href="vendor/web/instruments/LICENSE.anywidget-instruments">the core's LICENSE</a> and <a href="vendor/web/instruments/NOTICE">NOTICE</a>; not part of ManyUI-rs. They are a visualization only, not a protection layer.</li>
       <li>The raster module is built with <code>manyui-raster</code> (MIT), <code>manyui-core</code>, <code>manyui-gate</code>, <code>manyui-cli</code> and <code>manyui-json</code> (MIT), and with Rust crates under MIT, or MIT or Apache-2.0 (among them harfrust, swash, skrifa, read-fonts, font-types, zeno, yazi, resvg, usvg, kurbo, svgtypes, roxmltree, unicode-bidi, unicode-script, unicode-segmentation, serde and serde_json), under Apache-2.0 (unicode-linebreak), under Zlib (zlib-rs), and under BSD licences, whose notices follow: tiny-skia and tiny-skia-path (BSD-3-Clause) and arrayref (BSD-2-Clause). engine-raster/Cargo.lock lists them all.
