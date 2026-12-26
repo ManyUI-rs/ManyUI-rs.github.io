@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 ManyUI-rs contributors
 // SPDX-License-Identifier: MIT
 //
-// The playground in headless Chromium (MUI-067, steps 4a and 4b), for the build
+// The playground in headless Chromium (MUI-067, steps 4a to 4c), for the build
 // machine. It serves the repository as the site serves it, with no header
 // of its own, so that the page's meta content security policy is the one
 // in force (PG-10), opens /playground/ over the DevTools protocol, and
@@ -32,6 +32,13 @@
 //   and offset, keeping the last frame out of date, and Replace draws it
 //   (PG-07); a secret entry's characters typed there reach no pane
 //   (PG-13); the fonts' OFL notices are shown (PG-33);
+// - the Web terminal tab (step 4c): its package is fetched only when the
+//   tab is opened (PG-32); the terminal draws the document's text at 80 x 24
+//   cells; Tab and the arrows move the focus; typing in a text entry goes
+//   through the edited values and the terminal draws the host's answer
+//   (PG-03); Enter on a choice gives its intent, and Escape is shown as the
+//   host's outcome; the scheme and a grid size redraw (PG-04, PG-05); a
+//   secret entry's characters typed there reach no pane (PG-13);
 // - no content security policy violation, and no exception.
 //
 // No dependency: node's http server, WebSocket and zlib. It needs the
@@ -458,6 +465,87 @@ async function main() {
     // The fonts' notices (PG-33).
     await page(`(() => { const d = document.getElementById("font-notices"); d.open = true; d.dispatchEvent(new Event("toggle")); })()`);
     check("the fonts' OFL notices are shown", await until(`document.getElementById("font-notices-list").textContent.includes("Noto Sans Hebrew") && /Open Font License/i.test(document.getElementById("font-notices-list").textContent)`), await text("font-notices-list"));
+
+    // The Web terminal tab (step 4c, PG-32, PG-03, PG-04, PG-05, PG-13).
+    await open(base);
+    check("the page starts again for the web terminal checks", await until(READY, 20_000), await text("boot"));
+    const terminalFetched = `performance.getEntriesByType("resource").some((e) => e.name.includes("/vendor/webterminal/"))`;
+    check("the web terminal package is not fetched with the page", !(await page(terminalFetched)));
+    await click("#tab-webterminal");
+    const terminalModule = `performance.getEntriesByType("resource").some((e) => /\\/vendor\\/webterminal\\/manyui_webterminal-[0-9a-f]{12}-core-[0-9a-f]{12}\\.wasm$/.test(e.name))`;
+    check("opening the Web terminal tab fetches its module", await until(terminalModule, 20_000));
+    const screenText = `(document.querySelector("#terminal-host .manyui-terminal")?.textContent ?? "")`;
+    check(
+      "the terminal draws the document's text",
+      await until(`${screenText}.includes("Device name") && ${screenText}.includes("node-a")`, 20_000),
+      `${await text("terminal-status")} ${await text("terminal-error")}`,
+    );
+    check(
+      "at 80 × 24 cells",
+      await page(`(() => { const lines = [...document.querySelectorAll("#terminal-host .manyui-line")]; return document.getElementById("terminal-host").dataset.grid === "80x24" && lines.length === 24 && lines.every((l) => [...l.textContent].length === 80); })()`),
+      await page(`document.getElementById("terminal-host").dataset.grid`),
+    );
+    const terminalKey = (name, extra = {}) =>
+      page(`(() => { const t = document.querySelector("#terminal-host .manyui-terminal"); if (!t) return false; t.focus(); return t.dispatchEvent(new KeyboardEvent("keydown", { key: ${JSON.stringify(name)}, bubbles: true, cancelable: true, ...${JSON.stringify(extra)} })); })()`);
+    const terminalEntry = () => page(`document.getElementById("terminal-host").dataset.entry`);
+    check("the focus starts in the first text entry", (await terminalEntry()) === "device-name", await terminalEntry());
+    await terminalKey("w");
+    check(
+      "typing in a text entry goes through the edited values",
+      await until(`document.getElementById("overlay-list").textContent.includes('"node-aw"')`),
+      await text("overlay-list"),
+    );
+    check("the terminal draws the host's answer", await until(`${screenText}.includes("node-aw")`), await page(screenText));
+    check("the edit is in the intents pane", (await page(`document.querySelector("#intents li pre")?.textContent ?? ""`)).includes('"insert": "w"'));
+    check("the Values text is not rewritten", !(await page(`document.getElementById("values").value`)).includes("node-aw"));
+    await terminalKey("Tab");
+    check("Tab moves the focus to the next entry", (await terminalEntry()) === "time-server", await terminalEntry());
+    await terminalKey("Tab");
+    check("then to the choices", (await terminalEntry()) === "" && (await page(screenText)).includes("> Light"), await page(screenText));
+    await terminalKey("ArrowDown");
+    check("the arrows move the focus", await page(`${screenText}.includes("> Dark") && !${screenText}.includes("> Light")`), await page(screenText));
+    const beforeChoice = await page(`document.querySelectorAll("#intents li").length`);
+    await terminalKey("Enter");
+    check(
+      "Enter on a choice gives its intent",
+      await until(`document.querySelectorAll("#intents li").length > ${beforeChoice} && (document.querySelector("#intents li pre")?.textContent ?? "").includes('"choice": "theme-dark"')`),
+      await text("intents"),
+    );
+    await terminalKey("Escape");
+    check(
+      "Escape is shown as the host's outcome, no intent",
+      await until(`(document.querySelector("#intents li .note")?.textContent ?? "").startsWith("Web terminal: Escape")`),
+      await text("intents"),
+    );
+    // The scheme (PG-05) and a grid size (PG-04).
+    const terminalBackground = `getComputedStyle(document.querySelector("#terminal-host .manyui-terminal")).backgroundColor`;
+    const shade = await page(terminalBackground);
+    const otherScheme = (await page(`document.getElementById("terminal-host").dataset.scheme`)) === "dark" ? "light" : "dark";
+    await click(`input[name="terminal-scheme"][value="${otherScheme}"]`);
+    check("the scheme switch draws the other scheme", await until(`${terminalBackground} !== ${JSON.stringify(shade)}`), await page(terminalBackground));
+    await page(`(() => { const s = document.getElementById("terminal-size"); s.value = "128x48"; s.dispatchEvent(new Event("change", { bubbles: true })); })()`);
+    check(
+      "a grid size draws at that size",
+      await until(`document.getElementById("terminal-host").dataset.grid === "128x48" && document.querySelectorAll("#terminal-host .manyui-line").length === 48`),
+      await page(`document.getElementById("terminal-host").dataset.grid`),
+    );
+    // Secret entries (PG-13): typed into the terminal, nothing reaches the page.
+    await openExample("Notes unlock");
+    check("the unlock example is drawn in the terminal", await until(`${screenText}.includes("Mot de passe")`), await page(screenText));
+    for (const c of secret) await terminalKey(c);
+    await terminalKey("Tab");
+    for (const c of secret) await terminalKey(c);
+    await page(`document.querySelector("#terminal-host .manyui-terminal")?.focus()`);
+    await send("Input.insertText", { text: secret });
+    await sleep(800);
+    check(
+      "secret characters typed in the web terminal reach no pane",
+      !(await text("intents")).includes("Zq9") &&
+        !(await text("overlay-list")).includes("Zq9") &&
+        !(await page(`document.getElementById("values").value`)).includes("Zq9") &&
+        !(await page(screenText)).includes("Zq9"),
+    );
+    check("the web terminal works under the page's policy", (await csp()).length === 0, JSON.stringify(await csp()));
 
     const violations = await csp();
     check("no content security policy violation", violations.length === 0 && !problems.some((p) => p.startsWith("CSP")), JSON.stringify([...violations, ...problems]));
