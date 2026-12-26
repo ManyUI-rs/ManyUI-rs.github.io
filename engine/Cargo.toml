@@ -1,0 +1,36 @@
+# SPDX-FileCopyrightText: 2026 ManyUI-rs contributors
+# SPDX-License-Identifier: MIT
+
+[package]
+name = "manyui-playground"
+description = "The playground's page engine (MUI-067): a manyui-template/1 template and its TOML values filled into a manyui-document/1 document, in WebAssembly"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+rust-version = "1.85"
+publish = false
+
+[lib]
+# cdylib: the .wasm the page loads; rlib: the native unit tests.
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+# Pinned by revision (PG-02, PG-31): ManyUI-rs/manyui-rs main e0798cd, the
+# merge of the gallery fixtures and Values::from_toml (MUI-067 step 2).
+# MIT. scripts/gallery.py reads this revision, so that the gallery's copies
+# come from the same commit as the code that fills them.
+manyui-core = { git = "https://github.com/ManyUI-rs/manyui-rs.git", rev = "e0798cd3a236f9cae20b713a65850faeabaac010" }
+manyui-json = { git = "https://github.com/ManyUI-rs/manyui-rs.git", rev = "e0798cd3a236f9cae20b713a65850faeabaac010" }
+manyui-template = { git = "https://github.com/ManyUI-rs/manyui-rs.git", rev = "e0798cd3a236f9cae20b713a65850faeabaac010" }
+# MIT OR Apache-2.0; already in the tree through manyui-json.
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[profile.release]
+# Size first, as web's module (MUI-036); a panic traps, and the page
+# instantiates the module again.
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
