@@ -3,15 +3,18 @@
 
 // The playground (MUI-067): a template and its values on the left,
 // checked and filled by the page engine, and the document drawn on the
-// right, by the web component (Web), by manyui-raster (Raster), as lines by
-// manyui-cli (Line mode) or as JSON. The page acts as a host that shows every intent and executes
-// none, but for the edits of text entries, which it applies to an overlay
-// over the values, as a product applies them to its own (PG-03).
+// right, by the web component (Web), by the webterminal component, which
+// is manyui-tui in the page (Web terminal), by manyui-raster (Raster), as
+// lines by manyui-cli (Line mode) or as JSON. The page acts as a host that
+// shows every intent and executes none, but for the edits of text entries,
+// which it applies to an overlay over the values, as a product applies
+// them to its own (PG-03).
 //
 // Everything is fetched from the site itself, by URLs relative to this
 // module, so that the page works under any base path (GitHub Pages serves
-// it at /playground/): the modules and the gallery (PG-10). The raster
-// module is fetched only when its tab is first opened (PG-32).
+// it at /playground/): the modules and the gallery (PG-10). The web
+// terminal's package and the raster module are fetched only when their tab
+// is first opened (PG-32).
 
 import { init } from "../vendor/web/engine.js";
 import type { Event as Intent, Refusal } from "../vendor/web/engine.js";
@@ -22,6 +25,7 @@ import type { EntryOutcome, FillError, Overlay, Parameter } from "./filler.js";
 import { IntentsPane } from "./intents.js";
 import { pretty } from "./pretty.js";
 import { RasterView } from "./raster.js";
+import { TerminalView } from "./webterminal.js";
 import { decodeShare, encodeShare, PREFIX, ShareError } from "./share.js";
 import { Tabs } from "./tabs.js";
 
@@ -40,6 +44,14 @@ const INSTRUMENTS = {
   contract: new URL("../vendor/web/instruments/contract.json", import.meta.url),
   isolation: "page" as const,
 };
+/**
+ * The vendored webterminal package's module
+ * (playground/vendor/webterminal/README.md), loaded with the package's
+ * engine.js and terminal.js when the Web terminal tab is first opened
+ * (PG-32).
+ */
+const WEBTERMINAL_PACKAGE = "manyui_webterminal-358dcda27103-core-e0798cd3a236.wasm";
+const WEBTERMINAL = new URL("../vendor/webterminal/", import.meta.url);
 /** The page engine, built by scripts/build-playground.sh. */
 const ENGINE_MODULE = new URL("../wasm/manyui_playground.wasm", import.meta.url);
 /** The raster module, built by scripts/build-playground.sh, loaded on
@@ -205,8 +217,8 @@ async function start(): Promise<void> {
 
   const sourceTabs = new Tabs(element("source-tabs", HTMLElement));
 
-  /** An event of the Web or Raster view: shown, and an edit of a text
-   * entry hosted by the page (PG-03). */
+  /** An event of the Web, Web terminal or Raster view: shown, and an
+   * edit of a text entry hosted by the page (PG-03). */
   const received = (event: Intent) => {
     const note = intents.add(event);
     if (event.type === "entry") {
@@ -262,6 +274,20 @@ async function start(): Promise<void> {
     },
   );
 
+  // The Web terminal view (step 4c): its package is loaded when its tab is
+  // first opened (PG-32).
+  const terminal = new TerminalView(
+    { directory: WEBTERMINAL, module: WEBTERMINAL_PACKAGE },
+    { onIntent: received, onNote: (text) => intents.note(text), say },
+    {
+      panel: element("panel-webterminal", HTMLElement),
+      host: element("terminal-host", HTMLElement),
+      status: element("terminal-status", HTMLElement),
+      error: element("terminal-error", HTMLElement),
+      size: element("terminal-size", HTMLSelectElement),
+    },
+  );
+
   const views: Record<string, View> = {
     "tab-web": {
       draw(document) {
@@ -272,6 +298,11 @@ async function start(): Promise<void> {
           const refusal = refused.last as Refusal | null;
           show([webError(refusal ?? { code: "refused" })]);
         }
+      },
+    },
+    "tab-webterminal": {
+      draw(document) {
+        terminal.draw(document);
       },
     },
     "tab-lines": {
@@ -299,8 +330,6 @@ async function start(): Promise<void> {
         jsonCode.textContent = pretty(document);
       },
     },
-    // Step 4c adds the Web terminal view here, loading its module when its
-    // tab is first opened (PG-32).
   };
   /** The document each view last drew. */
   const drawn = new Map<string, string>();
