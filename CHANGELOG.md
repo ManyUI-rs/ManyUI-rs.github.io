@@ -39,6 +39,9 @@ All notable changes to the site are listed here. The format follows
 
 ### Changed
 
+- The playground's manifest gives the raster module's own manyui-rs
+  revision, read from `engine-raster/Cargo.toml`, where it printed the
+  page engine's.
 - The page engine is built at manyui-rs main `410082d` (from `e0798cd`),
   with the full-view documents (MUI-072) and Line mode mirrored for a
   right-to-left document (UT-20); the raster module at manyui-raster main
