@@ -52,20 +52,30 @@ All notable changes to the site are listed here. The format follows
   it again. Nothing is sent anywhere, and the example is a supervisory
   mock-up with no emergency stop, never a safety function.
 - The gallery's PackML example and its Execute, Held and Aborted
-  variants, copied from manyui-rs `fa4ca28`, a commit that changes only
-  fixtures and tests since the engine's pin `e0798cd`. `gallery.py`
-  copies from `GALLERY_REVISION`, which may be such a later commit: `sync`
-  and `check` fail unless the pin is its ancestor and the files the page
-  engine builds from are unchanged, so that a new example needs no new
-  pin for the engine, the raster module and the web terminal package.
-  `build-playground.sh` checks that the page shows that revision.
+  variants, copied from manyui-rs `9873bd6`, a commit that changes only
+  fixtures and tests since the engine's pin `e0798cd`. Its order is
+  meant to open the Raster view unscrolled at 1024 × 768 (to be seen on
+  the build machine): the state and the stack light, then the speed
+  setpoint, the first text entry, which the Raster view focuses first
+  and scrolls into view, then the gauge, the commands, the unit mode and
+  the counts. The unit mode's choices are actions, "Switch to
+  Production", "Switch to Maintenance" and "Switch to Manual", with
+  their IDs unchanged, so that the Raster view's list draws its cursor,
+  a filled radio mark, on a command and never on a mode under "Current
+  mode". `gallery.py` copies from `GALLERY_REVISION`, which may be such
+  a later commit: `sync` and `check` fail unless the pin is its ancestor
+  and the files the page engine builds from are unchanged, so that a new
+  example needs no new pin for the engine, the raster module and the web
+  terminal package. `build-playground.sh` checks that the page shows
+  that revision.
 - Browser checks of the simulated PLC: its state table, the commands the
-  Web view disables in each state and no emergency stop, a second Start
-  refused with the screen unchanged, Start through Starting to Execute
-  with the counts advancing, Hold and Unhold, Abort, Clear and Reset,
-  one announcement per state change, editing the Values stopping it and
-  Run starting it again, Reset and another example stopping its timers,
-  and no policy violation.
+  Web view disables in each state and no emergency stop, the unit mode's
+  switches in Aborted naming their mode and Switch to Maintenance
+  changing it, a second Start refused with the screen unchanged, Start
+  through Starting to Execute with the counts advancing, Hold and
+  Unhold, Abort, Clear and Reset, one announcement per state change,
+  editing the Values stopping it and Run starting it again, Reset and
+  another example stopping its timers, and no policy violation.
 - The page engine's overlay takes booleans, structured values (an
   instrument's traits) and the absent marker as well as texts and
   integers, each put in as the same TOML and read as the Values are

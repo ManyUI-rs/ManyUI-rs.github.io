@@ -726,6 +726,29 @@ async function main() {
     // stop the timers.
     await openExample("PackML (aborted variant)");
     check("the aborted variant enables only Clear", await until(`document.getElementById("web-host").textContent.includes("Aborted: Clear is needed")`) && (await enabled()) === "clear", await enabled());
+    // The unit mode's choices are commands that say the mode they switch
+    // to, the current one disabled, never options whose first one a view
+    // could draw as selected under "Current mode".
+    const switches = () =>
+      page(`["production", "maintenance", "manual"].map((mode) => { const b = document.querySelector('#web-host button[data-choice="mode-' + mode + '"]'); return b === null ? "none" : b.textContent + (b.disabled ? " (disabled)" : ""); }).join(", ")`);
+    check(
+      "in Aborted, the unit mode switches name their mode, Production's disabled",
+      (await switches()) === "Switch to Production (disabled), Switch to Maintenance, Switch to Manual",
+      await switches(),
+    );
+    await until(running);
+    await click(`#web-host button[data-choice="mode-maintenance"]`);
+    check(
+      "Switch to Maintenance changes the unit mode",
+      await until(`(document.getElementById("simulation-status")?.textContent ?? "").includes("unit mode Maintenance")`),
+      await text("simulation-status"),
+    );
+    check(
+      "then Switch to Production is enabled and Switch to Maintenance is not",
+      await until(`document.querySelector('#web-host button[data-choice="mode-maintenance"]')?.disabled === true`) &&
+        (await switches()) === "Switch to Production, Switch to Maintenance (disabled), Switch to Manual",
+      await switches(),
+    );
     await openExample("PackML (execute variant)");
     check("the execute variant runs: its counts advance", await until(`/good_display = "/.test(document.getElementById("overlay-list").textContent)`, 6_000), await text("overlay-list"));
     await click("#reset");
