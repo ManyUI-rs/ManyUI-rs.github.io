@@ -18,7 +18,7 @@ This directory is the package `manyui-web-06da67da6a47` of
 - its `MANIFEST.md` has the SHA-256
   `51bbb9f603bcdee2721f5f5848ed2e9bb132abd74527a06cfd4ae482bb3a8eb2`, the
   same bytes as the directory `manyui-web-06da67da6a47/` of web's
-  `packages` branch once published there;
+  `packages` branch (commit `15d983f`);
 - every file checked against its `MANIFEST.md` by
   `python3 -I scripts/verify-playground.py`, which the deploy workflow
   runs too.
