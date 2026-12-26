@@ -22,12 +22,14 @@ set -eu
 # TypeScript 7.0.2), as web's scripts/package.sh.
 BUN_PIN=1.4
 TSC_PIN=7.0
-# The page engine's budget, compressed with brotli -q 11 (PG-32 sets 1 MiB
-# for the raster module, the largest; this one is far smaller).
+# The page engine's budget, compressed with brotli -q 11 (PG-32 sets
+# 1.5 MiB for the raster module, the largest; this one is far smaller).
 ENGINE_BUDGET=524288
-# The raster module's budget, with its embedded fonts: PG-32's 1 MiB with
-# brotli -q 11, so that it cannot grow silently.
-RASTER_BUDGET=1048576
+# The raster module's budget, with its embedded fonts: PG-32's 1.5 MiB
+# with brotli -q 11, so that it cannot grow silently. It was 1 MiB until
+# step 4b measured 1,235,228 bytes, about 684 KB of them the six Noto
+# fonts KMS draws with; the owner raised it rather than drop fonts.
+RASTER_BUDGET=1572864
 
 root=$(cd "$(dirname "$0")/.." && pwd)
 cd "$root"

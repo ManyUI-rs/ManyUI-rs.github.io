@@ -151,6 +151,10 @@ button.small { min-height: 44px; padding: .25rem .75rem; font-size: .9rem; }
 @media (max-width: 60rem) {
   .columns { grid-template-columns: minmax(0, 1fr); }
 }
+/* A grid item's min-width is its content's by default: the raster
+   canvas, whose CSS width is the frame's, would widen its column past
+   the page and cut the panel's text at the right edge. */
+.columns > * { min-width: 0; }
 .panel { margin-top: .5rem; }
 
 /* The editors (PG-34): the gutter and the text area share font, line
