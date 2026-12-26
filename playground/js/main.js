@@ -7,6 +7,7 @@ import { Filler } from "./filler.js";
 import { IntentsPane } from "./intents.js";
 import { pretty } from "./pretty.js";
 import { RasterView } from "./raster.js";
+import { TerminalView } from "./webterminal.js";
 import { decodeShare, encodeShare, PREFIX, ShareError } from "./share.js";
 import { Tabs } from "./tabs.js";
 const WEB_PACKAGE = "manyui_web-f82c81c0c28d-core-ebb59d91b0ab.wasm";
@@ -17,6 +18,8 @@ const INSTRUMENTS = {
   contract: new URL("../vendor/web/instruments/contract.json", import.meta.url),
   isolation: "page"
 };
+const WEBTERMINAL_PACKAGE = "manyui_webterminal-a041f166c4a1-core-e0798cd3a236.wasm";
+const WEBTERMINAL = new URL("../vendor/webterminal/", import.meta.url);
 const ENGINE_MODULE = new URL("../wasm/manyui_playground.wasm", import.meta.url);
 const RASTER_MODULE = new URL("../wasm/manyui_playground_raster.wasm", import.meta.url);
 const GALLERY = new URL("../gallery/", import.meta.url);
@@ -181,6 +184,13 @@ async function start() {
     notices: element("font-notices", HTMLDetailsElement),
     noticesList: element("font-notices-list", HTMLElement)
   });
+  const terminal = new TerminalView({ directory: WEBTERMINAL, module: WEBTERMINAL_PACKAGE }, { onIntent: received, onNote: (text) => intents.note(text), say }, {
+    panel: element("panel-webterminal", HTMLElement),
+    host: element("terminal-host", HTMLElement),
+    status: element("terminal-status", HTMLElement),
+    error: element("terminal-error", HTMLElement),
+    size: element("terminal-size", HTMLSelectElement)
+  });
   const views = {
     "tab-web": {
       draw(document) {
@@ -189,6 +199,11 @@ async function start() {
           const refusal = refused.last;
           show([webError(refusal ?? { code: "refused" })]);
         }
+      }
+    },
+    "tab-webterminal": {
+      draw(document) {
+        terminal.draw(document);
       }
     },
     "tab-lines": {
