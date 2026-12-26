@@ -57,8 +57,40 @@ export class Editor {
       const point = text.codePointAt(offset) ?? 0;
       offset += point > 0xffff ? 2 : 1;
     }
+    this.placeAt(offset);
+  }
+
+  /**
+   * Put the caret before the key `name` of the TOML table in the text: a
+   * key line (`name = …`, quoted or dotted) or a table header
+   * (`[name]`, `[[name]]`), at its first character. False when the text
+   * holds no such key, the caret then at the end of the text, where a
+   * missing key would go.
+   */
+  goToKey(name: string): boolean {
+    const text = this.textarea.value;
+    const key = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const spelled = `(?:${key}|"${key}"|'${key}')`;
+    const pattern = new RegExp(`^([ \\t]*)(?:${spelled}[ \\t]*[=.]|\\[\\[?[ \\t]*${spelled}[ \\t]*[\\].])`, "m");
+    const match = pattern.exec(text);
+    if (!match) {
+      this.placeAt(text.length);
+      return false;
+    }
+    this.placeAt(match.index + (match[1]?.length ?? 0));
+    return true;
+  }
+
+  /** Put the caret at `offset`, in UTF-16 units, and scroll it into view. */
+  placeAt(offset: number): void {
+    const text = this.textarea.value;
+    offset = Math.max(0, Math.min(offset, text.length));
     this.textarea.focus();
     this.textarea.setSelectionRange(offset, offset);
+    let line = 1;
+    for (let at = text.indexOf("\n"); at >= 0 && at < offset; at = text.indexOf("\n", at + 1)) {
+      line++;
+    }
     const height = parseFloat(getComputedStyle(this.textarea).lineHeight);
     if (Number.isFinite(height) && height > 0) {
       const top = (line - 1) * height;
