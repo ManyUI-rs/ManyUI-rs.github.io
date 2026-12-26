@@ -1,0 +1,41 @@
+# SPDX-FileCopyrightText: 2026 ManyUI-rs contributors
+# SPDX-License-Identifier: MIT
+
+[package]
+name = "manyui-playground-raster"
+description = "The playground's raster module (MUI-067): a manyui-document/1 document drawn by manyui-raster into RGBA pixels, with its accessibility tree, keys and the pointer going through the gate, in WebAssembly"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+rust-version = "1.85"
+publish = false
+
+[lib]
+# cdylib: the .wasm the page loads when the Raster tab is first opened
+# (PG-32); rlib: the native unit tests.
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+# Pinned by revision (PG-02, PG-31): ManyUI-rs/manyui-rs main e0798cd, the
+# same revision as the page engine (engine/Cargo.toml) and as
+# manyui-raster's own pin below, so that one manyui-core is built. MIT.
+manyui-core = { git = "https://github.com/ManyUI-rs/manyui-rs.git", rev = "e0798cd3a236f9cae20b713a65850faeabaac010" }
+manyui-json = { git = "https://github.com/ManyUI-rs/manyui-rs.git", rev = "e0798cd3a236f9cae20b713a65850faeabaac010" }
+# ManyUI-rs/manyui-raster branch pin-e0798cd (402cd52): main 1f94600 with
+# manyui-core, manyui-gate and manyui-cli pinned to manyui-rs e0798cd. MIT;
+# its embedded Noto fonts are under the SIL Open Font License 1.1, whose
+# notices (FONT_NOTICES) the page shows (PG-33). Without the `private`
+# feature, so that no PrivateView can exist in the page (PG-14).
+manyui-raster = { git = "https://github.com/ManyUI-rs/manyui-raster.git", rev = "402cd52d9c6d6080ed40c0f25979d1c970828d9d" }
+# MIT OR Apache-2.0; already in the tree through manyui-json.
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[profile.release]
+# Size first, as the page engine and web's module (MUI-036); a panic
+# traps, and the page instantiates the module again.
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
