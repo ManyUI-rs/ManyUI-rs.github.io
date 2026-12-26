@@ -271,6 +271,7 @@ export async function mountConsole(root, options) {
     manyui: options.manyui,
     labels: options.labels,
     activateOn: options.activateOn,
+    scheme: options.scheme,
     onError: (refusal) => {
       show(labels.refused);
       options.onError?.(refusal);

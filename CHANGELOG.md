@@ -12,6 +12,17 @@ All notable changes to the site are listed here. The format follows
 
 ### Changed
 
+- The Web view follows the page's scheme (PG-05) through the web
+  component's own: it is mounted with `scheme`, the page's at load, and
+  the Theme control calls `scheme()`, so that the component, its
+  instruments included, draws in its light or dark palette. The frame's
+  own dark tones are gone, and its background is the component's. The
+  browser check checks the scheme at load and the Theme control's switch.
+- The vendored web package is `manyui-web-94bdf0e03108` (web `94bdf0e`, the
+  merge of dark-scheme, manyui-core `ebb59d9`), which has the `scheme`
+  option and `scheme()`, in place of `manyui-web-f82c81c0c28d`; `WEB_PACKAGE`
+  and the revisions shown follow it. With the default `"inherit"`, the
+  warning tone in dark now comes from the page's own override.
 - The Web terminal tab's grid fits the view's column by default (PG-04):
   a new "Fit the column" choice, selected at load, gives as many columns
   as fit the column's width, from one cell measured in the terminal's

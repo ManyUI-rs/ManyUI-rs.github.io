@@ -2,8 +2,9 @@
    SPDX-License-Identifier: MIT
 
    The playground's page (MUI-067). The site's colours; no external font,
-   no inline style (PG-10). The view's frame sets the web component's
-   colours for the light and dark themes (PG-05). */
+   no inline style (PG-10). The web component draws the light and dark
+   themes in its own palettes (its `scheme`, PG-05); the view's frame
+   takes the same background around it. */
 
 :root {
   color-scheme: light dark;
@@ -242,26 +243,16 @@ button.small { min-height: 44px; padding: .25rem .75rem; font-size: .9rem; }
 .frame[data-width="compact"] { width: 360px; }
 .frame[data-width="medium"] { width: 720px; }
 .frame[data-width="expanded"] { width: 1024px; }
+/* The component's own backgrounds and text (web's manyui-web.css). */
 .frame[data-theme="light"] {
   color-scheme: light;
   --view-bg: #fff;
-  --view-fg: #1d2333;
+  --view-fg: #1c1e21;
 }
 .frame[data-theme="dark"] {
   color-scheme: dark;
-  --view-bg: #10152e;
-  --view-fg: #e6eaf5;
-  --manyui-tone-positive: #6cc070;
-  --manyui-tone-caution: #f0a648;
-  --manyui-tone-warning: #ff7b7d;
-  --manyui-tile-separator: #10152e;
-  --manyui-frame-fill: #1b2240;
-  --manyui-tile-text: #fff;
-  --manyui-tile-halo: rgb(0 0 0 / 0.6);
-  --manyui-name-background: rgb(16 21 46 / 0.9);
-  --manyui-untrusted-background: rgb(255 255 255 / 0.06);
-  --manyui-selection: #fff;
-  --manyui-link: #8ab4ff;
+  --view-bg: #181a1d;
+  --view-fg: #eceef1;
 }
 .json {
   max-height: 70vh;

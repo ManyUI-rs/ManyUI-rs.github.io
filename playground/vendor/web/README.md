@@ -5,16 +5,18 @@ SPDX-License-Identifier: MIT
 
 # The web component, vendored
 
-This directory is the package `manyui-web-f82c81c0c28d` of
+This directory is the package `manyui-web-94bdf0e03108` of
 [ManyUI-rs/web](https://github.com/ManyUI-rs/web), copied unchanged
 (MUI-036):
 
-- built from web main `f82c81c0c28dad856d5d456c0b34904a4766d5b8` (the
-  merge of instruments-web, MUI-056), with manyui-core and manyui-json at
+- built from web main `94bdf0e031085821ceb45d19fa422716983f6728` (the
+  merge of dark-scheme: light, dark and auto schemes, "inherit" by
+  default), with manyui-core and manyui-json at
   `ebb59d91b0ab3d66ae9f3dfce0bd0bab42a13c24`, by web's
   `scripts/package.sh`;
-- the same bytes as the directory `manyui-web-f82c81c0c28d/` of web's
-  `packages` branch (commit `79c46a4`);
+- the same bytes as the directory `manyui-web-94bdf0e03108/` of web's
+  `packages` branch (commit `5d98465`); its `MANIFEST.md` has the SHA-256
+  `7003824b75955159728e1169a9e35108ed1131028abd1a4adb1db2da53932c7c`;
 - every file checked against its `MANIFEST.md` by
   `python3 -I scripts/verify-playground.py`, which the deploy workflow
   runs too.

@@ -10,7 +10,7 @@ import { RasterView } from "./raster.js";
 import { TerminalView } from "./webterminal.js";
 import { decodeShare, encodeShare, PREFIX, ShareError } from "./share.js";
 import { Tabs } from "./tabs.js";
-const WEB_PACKAGE = "manyui_web-f82c81c0c28d-core-ebb59d91b0ab.wasm";
+const WEB_PACKAGE = "manyui_web-94bdf0e03108-core-ebb59d91b0ab.wasm";
 const WEB_MODULE = new URL(`../vendor/web/${WEB_PACKAGE}`, import.meta.url);
 const INSTRUMENTS = {
   module: new URL("../vendor/web/instruments/index.js", import.meta.url),
@@ -152,9 +152,11 @@ async function start() {
       serial(() => hostEntry(event, note));
     }
   };
+  const dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
   const web = mount(webHost, {
     manyui,
     labels: { ...LABELS },
+    scheme: dark ? "dark" : "light",
     externalOrigins: [],
     instruments: INSTRUMENTS,
     onIntent: received,
@@ -408,12 +410,13 @@ async function start() {
       frame.dataset.width = input.value;
   }
   const themes = document.querySelectorAll('input[name="theme"]');
-  const dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
   for (const input of themes) {
     input.checked = input.value === (dark ? "dark" : "light");
     input.addEventListener("change", () => {
-      if (input.checked)
+      if (input.checked && (input.value === "light" || input.value === "dark")) {
         frame.dataset.theme = input.value;
+        web.scheme(input.value);
+      }
     });
   }
   frame.dataset.theme = dark ? "dark" : "light";
