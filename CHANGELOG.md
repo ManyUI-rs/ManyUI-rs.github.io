@@ -39,6 +39,12 @@ All notable changes to the site are listed here. The format follows
 
 ### Changed
 
+- The page engine is built at manyui-rs main `410082d` (from `e0798cd`),
+  with the full-view documents (MUI-072) and Line mode mirrored for a
+  right-to-left document (UT-20); the raster module at manyui-raster main
+  `95d1919` (from `402cd52`), with the right-to-left layout and the stroke
+  cache (MUI-055), its manyui-rs pin the page engine's. The gallery is
+  copied from the page engine's revision again.
 - The Web terminal view's package is `manyui-webterminal-56de7b6cc294`,
   built from webterminal `56de7b6` with manyui-core, manyui-json and
   manyui-tui at manyui-rs `410082d`, so that a right-to-left document is

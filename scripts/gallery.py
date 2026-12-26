@@ -51,7 +51,7 @@ FORMAT = "manyui-playground-gallery/1"
 # The manyui-rs revision the gallery is copied from: the engine's pin, or
 # a later commit that changes only fixtures and tests (see above). None
 # stands for the engine's pin.
-GALLERY_REVISION = "53ff57ddbb7566fd45acb663f38cfc25c3101151"
+GALLERY_REVISION = None
 # Paths of manyui-rs whose change between the engine's pin and
 # GALLERY_REVISION would make the examples fill with other code than the
 # engine's: the workspace's manifest and lock, and the crates, but for
