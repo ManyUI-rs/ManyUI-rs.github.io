@@ -12,6 +12,15 @@ All notable changes to the site are listed here. The format follows
 
 ### Added
 
+- The Web view draws instruments with anywidget-instruments' own front end
+  (MUI-056): the web package `manyui-web-f82c81c0c28d` (web `f82c81c`)
+  replaces `manyui-web-1c7fbb7294a7`, with its `instruments/`, the
+  anywidget-instruments-industrial bundle at `aea871f` (BSD 3-Clause),
+  which the page passes as the component's `instruments` option. The
+  Instruments example now shows a real tank, gauge and LED; on any failure
+  an instrument keeps its text equivalent, and the page announces why.
+  `verify-playground.py` reads the package's new manifest layout (size
+  before SHA-256) and checks its subdirectories too.
 - The playground's step 4a (MUI-067): the page acts as the host of the
   text entries it draws, with the edited values in an overlay next to
   the Values tab and Reset (PG-03, PG-13); Share, with the template and

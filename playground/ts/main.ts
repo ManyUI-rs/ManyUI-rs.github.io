@@ -24,8 +24,20 @@ import { decodeShare, encodeShare, PREFIX, ShareError } from "./share.js";
 import { Tabs } from "./tabs.js";
 
 /** The vendored web package's module (playground/vendor/web/README.md). */
-const WEB_PACKAGE = "manyui_web-1c7fbb7294a7-core-ebb59d91b0ab.wasm";
+const WEB_PACKAGE = "manyui_web-f82c81c0c28d-core-ebb59d91b0ab.wasm";
 const WEB_MODULE = new URL(`../vendor/web/${WEB_PACKAGE}`, import.meta.url);
+/**
+ * The anywidget-instruments-industrial bundle the web package ships in its
+ * instruments/ (MUI-056), served from this origin: the Web view draws each
+ * instrument with the library's own front end, and falls back to its text
+ * equivalent on any failure.
+ */
+const INSTRUMENTS = {
+  module: new URL("../vendor/web/instruments/index.js", import.meta.url),
+  css: new URL("../vendor/web/instruments/index.css", import.meta.url),
+  contract: new URL("../vendor/web/instruments/contract.json", import.meta.url),
+  isolation: "page" as const,
+};
 /** The page engine, built by scripts/build-playground.sh. */
 const ENGINE_MODULE = new URL("../wasm/manyui_playground.wasm", import.meta.url);
 const GALLERY = new URL("../gallery/", import.meta.url);
@@ -193,6 +205,7 @@ async function start(): Promise<void> {
     labels: { ...LABELS },
     // Links are shown, never followed (PG-11): no external origin.
     externalOrigins: [],
+    instruments: INSTRUMENTS,
     onIntent: (event: Intent) => {
       const note = intents.add(event);
       if (event.type === "entry") {
@@ -203,6 +216,14 @@ async function start(): Promise<void> {
     // same manyui-core first, so a refusal here means the two disagree
     // (the build machine's check never saw one fire).
     onError: (refusal: Refusal) => {
+      if (refusal.code.startsWith("instruments.")) {
+        // Not a refusal of the document: an instrument is drawn as its
+        // text equivalent instead of by the library (MUI-056).
+        const widget = refusal.widget ? ` (widget \`${refusal.widget}\`)` : "";
+        say(`Instruments are drawn as text: ${refusal.code}${widget}`);
+        console.warn(`manyui-web: ${refusal.code}${widget}`);
+        return;
+      }
       refused.last = refusal;
     },
   });
