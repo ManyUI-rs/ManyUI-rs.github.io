@@ -15,15 +15,15 @@ publish = false
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-# Pinned by revision (PG-02, PG-31): ManyUI-rs/manyui-rs main e0798cd, the
+# Pinned by revision (PG-02, PG-31): ManyUI-rs/manyui-rs main 410082d, the
 # merge of the gallery fixtures and Values::from_toml (MUI-067 step 2).
 # manyui-cli draws the Line mode view (PG-23).
 # MIT. scripts/gallery.py reads this revision, so that the gallery's copies
 # come from the same commit as the code that fills them.
-manyui-cli = { git = "https://github.com/ManyUI-rs/manyui-rs.git", rev = "e0798cd3a236f9cae20b713a65850faeabaac010" }
-manyui-core = { git = "https://github.com/ManyUI-rs/manyui-rs.git", rev = "e0798cd3a236f9cae20b713a65850faeabaac010" }
-manyui-json = { git = "https://github.com/ManyUI-rs/manyui-rs.git", rev = "e0798cd3a236f9cae20b713a65850faeabaac010" }
-manyui-template = { git = "https://github.com/ManyUI-rs/manyui-rs.git", rev = "e0798cd3a236f9cae20b713a65850faeabaac010" }
+manyui-cli = { git = "https://github.com/ManyUI-rs/manyui-rs.git", rev = "410082d792d380fa9970acaf5a9871ddd04496d2" }
+manyui-core = { git = "https://github.com/ManyUI-rs/manyui-rs.git", rev = "410082d792d380fa9970acaf5a9871ddd04496d2" }
+manyui-json = { git = "https://github.com/ManyUI-rs/manyui-rs.git", rev = "410082d792d380fa9970acaf5a9871ddd04496d2" }
+manyui-template = { git = "https://github.com/ManyUI-rs/manyui-rs.git", rev = "410082d792d380fa9970acaf5a9871ddd04496d2" }
 # MIT OR Apache-2.0; already in the tree through manyui-json.
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

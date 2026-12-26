@@ -10,6 +10,16 @@ All notable changes to the site are listed here. The format follows
 
 ## Unreleased
 
+### Added
+
+- The Web view draws OK and Back (MUI-052), with web's `rtl-fixes`: the
+  page mounts the component with `onOutcome`, so that Back, and OK on a
+  screen without choices, are drawn, and shows their outcome in words in
+  the intents pane, as the Raster view's. OK gives the intent of the first
+  enabled choice, which the Web view marks current. The browser check
+  covers both on the right-to-left example. It needs the web package built
+  from `rtl-fixes` vendored first (`vendor/web/README.md`).
+
 ### Fixed
 
 - Right-to-left documents in the playground (MUI-057). The Web view's
@@ -29,6 +39,22 @@ All notable changes to the site are listed here. The format follows
 
 ### Changed
 
+- The playground's manifest gives the raster module's own manyui-rs
+  revision, read from `engine-raster/Cargo.toml`, where it printed the
+  page engine's.
+- The page engine is built at manyui-rs main `410082d` (from `e0798cd`),
+  with the full-view documents (MUI-072) and Line mode mirrored for a
+  right-to-left document (UT-20); the raster module at manyui-raster main
+  `95d1919` (from `402cd52`), with the right-to-left layout and the stroke
+  cache (MUI-055), its manyui-rs pin the page engine's. The gallery is
+  copied from the page engine's revision again.
+- The Web terminal view's package is `manyui-webterminal-56de7b6cc294`,
+  built from webterminal `56de7b6` with manyui-core, manyui-json and
+  manyui-tui at manyui-rs `410082d`, so that a right-to-left document is
+  mirrored there as in `manyui-tui` (UT-20).
+- The Web view's package is `manyui-web-06da67da6a47`, built from web
+  main `06da67d`, the merge of rtl-fixes (OK and Back, CA-03, KG-08d),
+  from `manyui-web-bfb52ab25476`.
 - The Web view follows the page's scheme (PG-05) through the web
   component's own: it is mounted with `scheme`, the page's at load, and
   the Theme control calls `scheme()`, so that the component, its

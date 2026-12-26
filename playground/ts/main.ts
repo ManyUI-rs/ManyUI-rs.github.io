@@ -34,7 +34,7 @@ import type { Simulation, SimulationHost } from "./simulation.js";
 import { Tabs } from "./tabs.js";
 
 /** The vendored web package's module (playground/vendor/web/README.md). */
-const WEB_PACKAGE = "manyui_web-bfb52ab25476-core-ebb59d91b0ab.wasm";
+const WEB_PACKAGE = "manyui_web-06da67da6a47-core-ebb59d91b0ab.wasm";
 const WEB_MODULE = new URL(`../vendor/web/${WEB_PACKAGE}`, import.meta.url);
 /**
  * The anywidget-instruments-industrial bundle the web package ships in its
@@ -54,7 +54,7 @@ const INSTRUMENTS = {
  * engine.js and terminal.js when the Web terminal tab is first opened
  * (PG-32).
  */
-const WEBTERMINAL_PACKAGE = "manyui_webterminal-a041f166c4a1-core-e0798cd3a236.wasm";
+const WEBTERMINAL_PACKAGE = "manyui_webterminal-56de7b6cc294-core-410082d792d3.wasm";
 const WEBTERMINAL = new URL("../vendor/webterminal/", import.meta.url);
 /** The page engine, built by scripts/build-playground.sh. */
 const ENGINE_MODULE = new URL("../wasm/manyui_playground.wasm", import.meta.url);
@@ -302,6 +302,14 @@ async function start(): Promise<void> {
     externalOrigins: [],
     instruments: INSTRUMENTS,
     onIntent: received,
+    // OK on a screen without choices, and Back (MUI-052): no event, but an
+    // outcome a host handles itself, shown in words as the Raster view's.
+    onOutcome: (outcome) =>
+      intents.note(
+        outcome === "confirm"
+          ? "Web: OK on a screen without choices (the confirm outcome), which the host handles as its Enter. It is no manyui-intent/1 event."
+          : "Web: Back (the cancel outcome), which the host handles as its Escape: the person leaves this screen without choosing. It is no manyui-intent/1 event.",
+      ),
     // A defensive path: the page engine checks every document with the
     // same manyui-core first, so a refusal here means the two disagree
     // (the build machine's check never saw one fire).

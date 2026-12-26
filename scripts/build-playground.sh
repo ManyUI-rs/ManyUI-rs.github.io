@@ -260,7 +260,8 @@ wt_br=$(brotli -c -q 11 "$wt_path" | wc -c | tr -d ' ')
     echo "|---|---|"
     echo "| ManyUI-rs/manyui-rs.github.io | \`$site\` |"
     echo "| manyui-cli, manyui-core, manyui-json, manyui-template (page engine) | \`$manyui_rs\` |"
-    echo "| manyui-core, manyui-json (raster module) | \`$manyui_rs\` |"
+    raster_manyui_rs=$(sed -n 's/^manyui-core = .*rev = "\([0-9a-f]*\)".*/\1/p' engine-raster/Cargo.toml)
+    echo "| manyui-core, manyui-json (raster module) | \`$raster_manyui_rs\` |"
     echo "| ManyUI-rs/manyui-raster (raster module, without its \`private\` feature) | \`$manyui_raster\` |"
     echo "| ManyUI-rs/web (vendor/web, unchanged) | \`$web\` |"
     echo "| ManyUI-rs/webterminal (vendor/webterminal, unchanged), with manyui-core, manyui-json, manyui-tui at \`$wt_manyui_rs\` | \`$webterminal\` |"

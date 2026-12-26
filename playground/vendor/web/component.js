@@ -23,7 +23,9 @@ export const LABELS = {
   character: "character",
   characters: "characters",
   previousPage: "Previous page",
-  nextPage: "Next page"
+  nextPage: "Next page",
+  ok: "OK",
+  back: "Back"
 };
 let uid = 0;
 export function mount(element, options) {
@@ -50,6 +52,7 @@ class MountedComponent {
   #deferred = false;
   #draws = 0;
   #drawnRevision;
+  #answers = null;
   #lastSize = "";
   #lastLayout = "";
   #resizeFrame = 0;
@@ -64,7 +67,7 @@ class MountedComponent {
     if (this.#mounted)
       this.#applyScheme();
   };
-  constructor(element, { manyui, onIntent, onSize, onError, labels, activateOn = "double", externalOrigins = [], showTitle = true, density = "normal", instruments, scheme = "inherit" } = {}) {
+  constructor(element, { manyui, onIntent, onSize, onError, onOutcome, labels, activateOn = "double", externalOrigins = [], showTitle = true, density = "normal", instruments, scheme = "inherit" } = {}) {
     if (!manyui) {
       throw new Error("manyui-web: mount needs the module returned by init");
     }
@@ -80,7 +83,7 @@ class MountedComponent {
       throw new Error('manyui-web: density is "normal" or "compact"');
     }
     checkScheme(scheme);
-    this.#options = { onIntent, onSize, onError, activateOn, showTitle };
+    this.#options = { onIntent, onSize, onError, onOutcome, activateOn, showTitle };
     this.#origins = new Set(Array.from(externalOrigins, (origin) => new URL(origin).origin));
     if (instruments !== undefined) {
       this.#instruments = instrumentHost(element, manyui, instruments, {
@@ -141,6 +144,7 @@ class MountedComponent {
       this.#document = null;
       this.#focus = {};
       this.#untrusted = {};
+      this.#answers = null;
       this.#pending = null;
       this.#composing = false;
       this.#deferred = false;
@@ -152,6 +156,7 @@ class MountedComponent {
     const shown = answer.display ?? JSON.parse(text);
     this.#document = shown;
     this.#focus = answer.focus;
+    this.#answers = answer.answers ?? null;
     this.#untrusted = answer.untrusted ?? {};
     this.#pending = null;
     this.#draw();
@@ -264,6 +269,13 @@ class MountedComponent {
     for (const event of answer.events ?? []) {
       this.#options.onIntent?.(event);
     }
+    if (answer.outcome) {
+      this.#options.onOutcome?.(answer.outcome);
+    }
+    if (answer.answers !== undefined && answer.answers !== this.#answers) {
+      this.#answers = answer.answers;
+      this.#mark();
+    }
     return answer;
   }
   #activate(widget, item) {
@@ -304,6 +316,7 @@ class MountedComponent {
     const part = active && within ? within.dataset.part : undefined;
     this.#carets.clear();
     this.#instruments?.begin();
+    const chrome = this.#chrome(doc);
     const body = document.createElement("div");
     body.className = "manyui-body";
     body.append(this.#widget(doc.root));
@@ -312,6 +325,7 @@ class MountedComponent {
     for (const widget of doc.footer ?? []) {
       footer.append(this.#widget(widget));
     }
+    const buttons = this.#buttons(chrome);
     const title = document.createElement("h2");
     title.className = this.#options.showTitle ? "manyui-title" : "manyui-title manyui-hidden";
     title.append(bdi(doc.title));
@@ -323,7 +337,7 @@ class MountedComponent {
         this.#root.setAttribute(name, value);
       }
     }
-    this.#root.replaceChildren(title, body, footer);
+    this.#root.replaceChildren(title, body, footer, ...buttons ? [buttons] : []);
     this.#instruments?.end();
     if (active) {
       const same = part === undefined ? "" : `[data-part="${CSS.escape(part)}"]`;
@@ -351,6 +365,68 @@ class MountedComponent {
         }
       });
     });
+  }
+  #chrome(doc) {
+    const listens = this.#options.onOutcome !== undefined;
+    const choices = [];
+    const walk = (widget) => {
+      if (widget.type === "group") {
+        for (const child of widget.children)
+          walk(child);
+      } else if (widget.type === "choice") {
+        choices.push(widget);
+      }
+    };
+    walk(doc.root);
+    const ok = doc.ok === true && (doc.actions ?? []).length === 0 && (choices.length > 0 || listens);
+    const enabled = choices.some((choice) => choice.enabled);
+    return { ok, back: doc.back === true && listens, choices: choices.length > 0, enabled };
+  }
+  #mark() {
+    for (const choice of this.#root.querySelectorAll("button.manyui-choice")) {
+      if (choice.dataset.choice === this.#answers) {
+        choice.id = `${this.#id}-${choice.dataset.choice}-choice`;
+        choice.setAttribute("aria-current", "true");
+      } else {
+        choice.removeAttribute("id");
+        choice.removeAttribute("aria-current");
+      }
+    }
+    const ok = this.#root.querySelector('.manyui-buttons [data-part="ok"]');
+    if (ok && this.#answers !== null) {
+      ok.setAttribute("aria-describedby", `${this.#id}-${this.#answers}-choice`);
+    } else {
+      ok?.removeAttribute("aria-describedby");
+    }
+  }
+  #buttons(chrome) {
+    if (!chrome.ok && !chrome.back) {
+      return null;
+    }
+    const area = document.createElement("div");
+    area.className = "manyui-buttons";
+    const button = (part, label) => {
+      const node = document.createElement("button");
+      node.type = "button";
+      node.className = "manyui-button";
+      node.dataset.part = part;
+      node.textContent = label;
+      node.addEventListener("click", () => this.#call(part === "ok" ? { op: "ok" } : { op: "back" }));
+      return node;
+    };
+    if (chrome.back) {
+      area.append(button("back", this.#labels.back));
+    }
+    if (chrome.ok) {
+      const ok = button("ok", this.#labels.ok);
+      if (this.#answers !== null) {
+        ok.setAttribute("aria-describedby", `${this.#id}-${this.#answers}-choice`);
+      } else if (chrome.choices && !chrome.enabled) {
+        ok.disabled = true;
+      }
+      area.append(ok);
+    }
+    return area;
   }
   #widget(widget) {
     const labels = this.#labels;
@@ -414,6 +490,10 @@ class MountedComponent {
         button.type = "button";
         button.disabled = !widget.enabled;
         button.dataset.choice = widget.id;
+        if (widget.id === this.#answers) {
+          button.id = `${this.#id}-${widget.id}-choice`;
+          button.setAttribute("aria-current", "true");
+        }
         button.addEventListener("click", () => this.#call({ op: "choose", choice: widget.id }));
         return button;
       }

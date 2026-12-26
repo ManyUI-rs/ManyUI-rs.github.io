@@ -22,7 +22,9 @@
 //   right, aligned to the right for a right-to-left document only;
 // - the Web view's scroller takes the document's direction, so that the
 //   right-to-left example's frame, wider than the column, opens at its
-//   start, the right edge, its title not cut (MUI-057);
+//   start, the right edge, its title not cut (MUI-057), and draws Back
+//   and OK, OK giving the intent of the choice marked current, Back shown
+//   as the host's outcome (MUI-052; needs web's rtl-fixes);
 // - a Values error without a position puts the caret on its key;
 // - the instruments example's tank, gauge and LED are drawn by the
 //   anywidget-instruments library, not as their text, under the page's
@@ -422,6 +424,27 @@ async function main() {
       JSON.stringify(await page(`(() => { const s = document.getElementById("web-scroll"); return { scrollLeft: s.scrollLeft, scrollWidth: s.scrollWidth, clientWidth: s.clientWidth }; })()`)),
     );
     await click('input[name="width"][value="medium"]');
+    // OK and Back (MUI-052), as the Raster view draws them (needs web's
+    // rtl-fixes): OK answers the first enabled choice, marked current, and
+    // Back is the host's Escape.
+    const webButtons = `JSON.stringify([...document.querySelectorAll("#web-host .manyui-buttons button")].map((b) => b.dataset.part))`;
+    check("the Web view draws Back then OK", (await page(webButtons)) === '["back","ok"]', await page(webButtons));
+    check(
+      "the choice OK answers is marked current",
+      await page(`document.querySelector('#web-host [aria-current="true"]')?.dataset.choice === "arabic"`),
+    );
+    await click('#web-host .manyui-buttons [data-part="ok"]');
+    check(
+      "OK gives that choice's intent",
+      await until(`(document.querySelector("#intents li pre")?.textContent ?? "").includes('"choice": "arabic"')`),
+      await text("intents"),
+    );
+    await click('#web-host .manyui-buttons [data-part="back"]');
+    check(
+      "Back is shown as the host's outcome, no intent",
+      await until(`(document.querySelector("#intents li .note")?.textContent ?? "").startsWith("Web: Back")`),
+      await text("intents"),
+    );
 
     // Instruments (MUI-056): the library draws each one in the Web view.
     await click("#tab-web");

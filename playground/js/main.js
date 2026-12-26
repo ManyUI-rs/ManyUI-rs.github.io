@@ -11,7 +11,7 @@ import { TerminalView } from "./webterminal.js";
 import { decodeShare, encodeShare, PREFIX, ShareError } from "./share.js";
 import { simulationFor } from "./simulation.js";
 import { Tabs } from "./tabs.js";
-const WEB_PACKAGE = "manyui_web-bfb52ab25476-core-ebb59d91b0ab.wasm";
+const WEB_PACKAGE = "manyui_web-06da67da6a47-core-ebb59d91b0ab.wasm";
 const WEB_MODULE = new URL(`../vendor/web/${WEB_PACKAGE}`, import.meta.url);
 const INSTRUMENTS = {
   module: new URL("../vendor/web/instruments/index.js", import.meta.url),
@@ -19,7 +19,7 @@ const INSTRUMENTS = {
   contract: new URL("../vendor/web/instruments/contract.json", import.meta.url),
   isolation: "page"
 };
-const WEBTERMINAL_PACKAGE = "manyui_webterminal-a041f166c4a1-core-e0798cd3a236.wasm";
+const WEBTERMINAL_PACKAGE = "manyui_webterminal-56de7b6cc294-core-410082d792d3.wasm";
 const WEBTERMINAL = new URL("../vendor/webterminal/", import.meta.url);
 const ENGINE_MODULE = new URL("../wasm/manyui_playground.wasm", import.meta.url);
 const RASTER_MODULE = new URL("../wasm/manyui_playground_raster.wasm", import.meta.url);
@@ -207,6 +207,7 @@ async function start() {
     externalOrigins: [],
     instruments: INSTRUMENTS,
     onIntent: received,
+    onOutcome: (outcome) => intents.note(outcome === "confirm" ? "Web: OK on a screen without choices (the confirm outcome), which the host handles as its Enter. It is no manyui-intent/1 event." : "Web: Back (the cancel outcome), which the host handles as its Escape: the person leaves this screen without choosing. It is no manyui-intent/1 event."),
     onError: (refusal) => {
       if (refusal.code.startsWith("instruments.")) {
         const widget = refusal.widget ? ` (widget \`${refusal.widget}\`)` : "";
