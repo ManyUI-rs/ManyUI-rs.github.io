@@ -11,7 +11,7 @@ import { TerminalView } from "./webterminal.js";
 import { decodeShare, encodeShare, PREFIX, ShareError } from "./share.js";
 import { simulationFor } from "./simulation.js";
 import { Tabs } from "./tabs.js";
-const WEB_PACKAGE = "manyui_web-94bdf0e03108-core-ebb59d91b0ab.wasm";
+const WEB_PACKAGE = "manyui_web-bfb52ab25476-core-ebb59d91b0ab.wasm";
 const WEB_MODULE = new URL(`../vendor/web/${WEB_PACKAGE}`, import.meta.url);
 const INSTRUMENTS = {
   module: new URL("../vendor/web/instruments/index.js", import.meta.url),
