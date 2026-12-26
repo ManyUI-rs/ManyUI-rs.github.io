@@ -1,5 +1,6 @@
 /*! SPDX-FileCopyrightText: 2026 ManyUI-rs contributors
  * SPDX-License-Identifier: MIT */
+import { InstrumentHost } from "./instruments.js";
 const SVG = "http://www.w3.org/2000/svg";
 const GRID = 1e4;
 const SECRET_MASK_DRAWN = 65536;
@@ -55,7 +56,8 @@ class MountedComponent {
   #mounted = true;
   #refocus = new Map;
   #carets = new Map;
-  constructor(element, { manyui, onIntent, onSize, onError, labels, activateOn = "double", externalOrigins = [], showTitle = true, density = "normal" } = {}) {
+  #instruments = null;
+  constructor(element, { manyui, onIntent, onSize, onError, labels, activateOn = "double", externalOrigins = [], showTitle = true, density = "normal", instruments } = {}) {
     if (!manyui) {
       throw new Error("manyui-web: mount needs the module returned by init");
     }
@@ -72,6 +74,15 @@ class MountedComponent {
     }
     this.#options = { onIntent, onSize, onError, activateOn, showTitle };
     this.#origins = new Set(Array.from(externalOrigins, (origin) => new URL(origin).origin));
+    if (instruments !== undefined) {
+      this.#instruments = instrumentHost(element, manyui, instruments, {
+        onError: (refusal) => this.#options.onError?.(refusal),
+        onRedraw: () => {
+          if (this.#mounted && this.#document)
+            this.#draw();
+        }
+      });
+    }
     this.#labels = { ...LABELS, ...labels };
     this.#root = document.createElement("div");
     this.#root.className = "manyui";
@@ -123,6 +134,7 @@ class MountedComponent {
       this.#composing = false;
       this.#deferred = false;
       this.#root.replaceChildren();
+      this.#instruments?.clear();
       this.#options.onError?.(answer.error);
       return false;
     }
@@ -144,6 +156,7 @@ class MountedComponent {
     this.#observer.disconnect();
     this.#root.remove();
     this.#probe.remove();
+    this.#instruments?.close();
     this.#engine.drop();
     this.#document = null;
     this.#untrusted = {};
@@ -238,6 +251,7 @@ class MountedComponent {
     const active = within ? within.dataset.widget : null;
     const part = active && within ? within.dataset.part : undefined;
     this.#carets.clear();
+    this.#instruments?.begin();
     const body = document.createElement("div");
     body.className = "manyui-body";
     body.append(this.#widget(doc.root));
@@ -258,6 +272,7 @@ class MountedComponent {
       }
     }
     this.#root.replaceChildren(title, body, footer);
+    this.#instruments?.end();
     if (active) {
       const same = part === undefined ? "" : `[data-part="${CSS.escape(part)}"]`;
       (this.#root.querySelector(`[data-widget="${CSS.escape(active)}"]${same}`) ?? this.#root.querySelector(`[data-widget="${CSS.escape(active)}"]`))?.focus({ preventScroll: true });
@@ -389,11 +404,26 @@ class MountedComponent {
       case "instrument": {
         const p = el("p", "manyui-instrument", bdi(widget.name), labels.separator, bdi(widget.text));
         p.dataset.kind = widget.kind;
-        return p;
+        const view = this.#instruments?.view(widget, () => this.#rangeColours()) ?? null;
+        if (!view)
+          return p;
+        p.classList.add("manyui-hidden");
+        const box = el("div", "manyui-instrument-drawn", p, view);
+        box.dataset.kind = widget.kind;
+        return box;
       }
       default:
         throw new Error("manyui-web: unexpected widget");
     }
+  }
+  #rangeColours() {
+    const style = getComputedStyle(this.#root);
+    const tone = (name) => style.getPropertyValue(name).trim();
+    return {
+      normal: tone("--manyui-range-normal"),
+      warning: tone("--manyui-range-warning"),
+      alarm: tone("--manyui-range-alarm")
+    };
   }
   #list(widget) {
     const tree = widget.type === "tree";
@@ -970,6 +1000,34 @@ class MountedComponent {
     });
     return box;
   }
+}
+function instrumentHost(element, manyui, instruments, callbacks) {
+  if (typeof instruments !== "object" || instruments === null) {
+    throw new Error("manyui-web: instruments is {module, css, contract, isolation}");
+  }
+  const { module, css, contract, isolation } = instruments;
+  for (const url of [module, css, contract]) {
+    if (typeof url !== "string" && !(url instanceof URL)) {
+      throw new Error("manyui-web: instruments.module, instruments.css and instruments.contract are URLs");
+    }
+  }
+  if (isolation !== "page" && isolation !== "frame") {
+    throw new Error('manyui-web: instruments.isolation is "page" (or "frame", reserved)');
+  }
+  const files = {
+    module: new URL(module, document.baseURI),
+    css: new URL(css, document.baseURI),
+    contract: new URL(contract, document.baseURI)
+  };
+  const page = globalThis.location?.origin;
+  const refused = isolation === "frame" ? "instruments.isolation" : Object.values(files).some((url) => url.origin !== page) ? "instruments.origin" : undefined;
+  return new InstrumentHost({
+    files: { module: files.module.href, css: files.css.href, contract: files.contract.href },
+    version: typeof manyui.instrumentContract === "function" ? manyui.instrumentContract() : null,
+    refused,
+    element,
+    ...callbacks
+  });
 }
 function closest(event, selector) {
   const target = event.target;

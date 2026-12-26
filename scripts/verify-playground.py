@@ -26,6 +26,9 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 PLAYGROUND = ROOT / "playground"
 VENDOR = PLAYGROUND / "vendor" / "web"
 ROW = re.compile(r"^\| `([^`]+)` \| `([0-9a-f]{64})` \|")
+# The web package's own manifest lists each file's size before its SHA-256
+# since manyui-web-f82c81c0c28d; earlier packages listed the SHA-256 first.
+VENDOR_ROW = re.compile(r"^\| `([^`]+)` \| (?:[0-9]+ \| )?`([0-9a-f]{64})` \|")
 NOT_BUILT = "Not built yet"
 
 
@@ -33,11 +36,11 @@ def sha256(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def rows(manifest):
+def rows(manifest, row=ROW):
     """The (file, SHA-256) rows of a manifest's tables."""
     found = []
     for line in manifest.read_text(encoding="utf-8").splitlines():
-        match = ROW.match(line)
+        match = row.match(line)
         if match:
             found.append((match.group(1), match.group(2)))
     return found
@@ -57,13 +60,16 @@ def vendor(problems):
     if not manifest.is_file():
         problems.append("missing: playground/vendor/web/MANIFEST.md")
         return 0
-    listed = rows(manifest)
+    listed = rows(manifest, VENDOR_ROW)
     if not listed:
         problems.append("playground/vendor/web/MANIFEST.md lists no file")
     check(VENDOR, listed, problems)
     allowed = {name for name, _ in listed} | {"MANIFEST.md", "README.md"}
-    for path in sorted(VENDOR.iterdir()):
-        name = path.name
+    # Subdirectories too: the package's instruments/ (MUI-056).
+    for path in sorted(VENDOR.rglob("*")):
+        if path.is_dir():
+            continue
+        name = path.relative_to(VENDOR).as_posix()
         if name in allowed:
             continue
         if name.endswith(".license") and name[: -len(".license")] in allowed:

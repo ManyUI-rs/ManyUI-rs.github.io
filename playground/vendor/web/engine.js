@@ -26,6 +26,14 @@ export class ManyUI {
   engine() {
     return new Engine(this.#exports);
   }
+  instrumentContract() {
+    const exports = this.#exports;
+    if (typeof exports.manyui_instrument_contract !== "function") {
+      return null;
+    }
+    const length = exports.manyui_instrument_contract();
+    return decoder.decode(new Uint8Array(exports.memory.buffer, exports.manyui_answer(), length));
+  }
 }
 
 export class Engine {

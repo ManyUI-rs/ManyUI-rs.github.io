@@ -25,7 +25,7 @@ The page redraws about 300 ms after typing stops. It has a meta content security
 | `playground/index.html`, `playground/playground.css` | The page and its stylesheet. |
 | `playground/ts/` | The page code, in TypeScript: `main.ts` (the page), `filler.ts` (the engine's loader), `share.ts` (Share and its bounds), `editor.ts`, `tabs.ts`, `intents.ts`, `pretty.ts`. Built into `playground/js/`; never deployed as sources. |
 | `engine/` | The page engine, a Rust crate (`manyui-playground`) with `manyui-core`, `manyui-json`, `manyui-template` and `manyui-cli` pinned to manyui-rs `e0798cd`, built into `playground/wasm/manyui_playground.wasm`. |
-| `playground/vendor/web/` | The `web` package `manyui-web-1c7fbb7294a7` (web `1c7fbb7`), copied unchanged, with its `MANIFEST.md` and `LICENSE`. |
+| `playground/vendor/web/` | The `web` package `manyui-web-f82c81c0c28d` (web `f82c81c`), copied unchanged, with its `MANIFEST.md`, `LICENSE` and `instruments/`, the anywidget-instruments-industrial bundle (BSD 3-Clause) the Web view draws instruments with. |
 | `playground/gallery/` | The examples, copied from manyui-template's fixtures, and `index.json`. |
 | `playground/MANIFEST.md` | The built files' SHA-256 and sizes and the revisions, written by the build. |
 | `scripts/` | `build-playground.sh`, `build-ts.sh`, `gallery.py`, `verify-playground.py`. |
