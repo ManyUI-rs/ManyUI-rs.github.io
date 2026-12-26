@@ -14,9 +14,9 @@ This directory is the package `manyui-web-bfb52ab25476` of
   change, and a stack light wide enough for its labels), with manyui-core and manyui-json at
   `ebb59d91b0ab3d66ae9f3dfce0bd0bab42a13c24`, by web's
   `scripts/package.sh`;
-- the same bytes as the directory `manyui-web-94bdf0e03108/` of web's
-  `packages` branch (commit `5d98465`); its `MANIFEST.md` has the SHA-256
-  `7003824b75955159728e1169a9e35108ed1131028abd1a4adb1db2da53932c7c`;
+- the same bytes as the directory `manyui-web-bfb52ab25476/` of web's
+  `packages` branch (commit `24e0f27`); its `MANIFEST.md` has the SHA-256
+  `56a37c4d7df7ed45bab99dabca3a45c97ef9be96c6119327e47c4fb943cbc5df`;
 - every file checked against its `MANIFEST.md` by
   `python3 -I scripts/verify-playground.py`, which the deploy workflow
   runs too.
