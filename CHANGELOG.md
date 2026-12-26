@@ -10,6 +10,19 @@ All notable changes to the site are listed here. The format follows
 
 ## Unreleased
 
+### Changed
+
+- The Web terminal tab's grid fits the view's column by default (PG-04):
+  a new "Fit the column" choice, selected at load, gives as many columns
+  as fit the column's width, from one cell measured in the terminal's
+  font, and the rows that keep an 80 × 24 grid's shape, at least 24, and
+  fits again when the column's width changes; the choice shows the grid
+  it gives. At 80 × 24 the terminal was wider than its column of about
+  650 px and scrolled sideways. 80 × 24, 80 × 25, 100 × 30 and 128 × 48
+  stay choices. The browser check now checks the fitted grid, that at a
+  1400 px window the terminal's column does not scroll sideways, and
+  80 × 24 once chosen.
+
 ### Added
 
 - The playground's step 4c (MUI-067): the Web terminal tab, the document
