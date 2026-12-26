@@ -1,0 +1,129 @@
+{
+  "format": "manyui-playground-gallery/1",
+  "source": {
+    "repository": "ManyUI-rs/manyui-rs",
+    "revision": "e0798cd3a236f9cae20b713a65850faeabaac010",
+    "path": "crates/manyui-template/tests/fixtures/gallery"
+  },
+  "examples": [
+    {
+      "id": "disk-confirmation",
+      "label": "Disk confirmation",
+      "description": "A disk confirmation with its whole table marked literal, as a trust-path screen does, so that a model holding U+202E shows its override instead of applying it; copied into a product, such a screen is embedded with include_str! and never loaded from a file (TP-22).",
+      "template": "disk-confirmation.toml",
+      "values": "disk-confirmation.values.toml"
+    },
+    {
+      "id": "disk-confirmation.cjk",
+      "label": "Disk confirmation (CJK variant)",
+      "description": "The same disk confirmation with a model holding a CJK character, which the raster view's KMS preset (MissingGlyphs::Refuse) refuses, naming the script and offset (PG-07).",
+      "template": "disk-confirmation.toml",
+      "values": "disk-confirmation.cjk.values.toml"
+    },
+    {
+      "id": "file-tree",
+      "label": "File tree",
+      "description": "A tree of files, windowed: the document holds a few rows of a longer list, with the path of the first one above them and a pager.",
+      "template": "file-tree.toml",
+      "values": "file-tree.values.toml"
+    },
+    {
+      "id": "instruments",
+      "label": "Instruments",
+      "description": "Instruments of a fictitious pumping station, a tank, a gauge and a LED, each with the public text a text renderer shows in its place.",
+      "template": "instruments.toml",
+      "values": "instruments.values.toml"
+    },
+    {
+      "id": "node-list",
+      "label": "Node list",
+      "description": "A node list with a filter, a pager and a table whose Name column is literal and whose Labels column is untrusted, since agents and administrators write labels.",
+      "template": "node-list.toml",
+      "values": "node-list.values.toml"
+    },
+    {
+      "id": "notes-backlinks",
+      "label": "Notes backlinks",
+      "description": "The incoming links of a note: the notes that link to it and the notes that name it without a link, each with an untrusted excerpt.",
+      "template": "notes-backlinks.toml",
+      "values": "notes-backlinks.values.toml"
+    },
+    {
+      "id": "notes-close-modified",
+      "label": "Notes close modified",
+      "description": "Closing a modified note: keep the draft (first, the default), save, or close without saving, with Back to stay in the note.",
+      "template": "notes-close-modified.toml",
+      "values": "notes-close-modified.values.toml"
+    },
+    {
+      "id": "notes-create-vault",
+      "label": "Notes create vault",
+      "description": "Creating a vault in the notes application: its name, simple or encrypted storage, where vaults live and what a lost password means.",
+      "template": "notes-create-vault.toml",
+      "values": "notes-create-vault.values.toml"
+    },
+    {
+      "id": "notes-delete-vault",
+      "label": "Notes delete vault",
+      "description": "Deleting a vault, a destructive confirmation: the vault name is literal, and the first choice, the default, exports rather than deletes.",
+      "template": "notes-delete-vault.toml",
+      "values": "notes-delete-vault.values.toml"
+    },
+    {
+      "id": "notes-saved-view",
+      "label": "Notes saved view",
+      "description": "The results of a saved view in the notes application: notes filtered by tag, sorted by date of change, in a table.",
+      "template": "notes-saved-view.toml",
+      "values": "notes-saved-view.values.toml"
+    },
+    {
+      "id": "notes-switcher",
+      "label": "Notes switcher",
+      "description": "The quick switcher of the notes application: a search entry over a windowed list of matching notes, opened with OK and closed with Back.",
+      "template": "notes-switcher.toml",
+      "values": "notes-switcher.values.toml"
+    },
+    {
+      "id": "notes-unlock",
+      "label": "Notes unlock",
+      "description": "Unlocking an encrypted vault with its password, in a secret entry that shows only its length, with room for an error after a wrong password.",
+      "template": "notes-unlock.toml",
+      "values": "notes-unlock.values.toml"
+    },
+    {
+      "id": "notes-workspace",
+      "label": "Notes workspace",
+      "description": "The workspace of a fictitious notes application, in French: the vault, a filtered explorer, the open notes, the selected note as untrusted text, its outgoing links in three groups, nested tags and a status line.",
+      "template": "notes-workspace.toml",
+      "values": "notes-workspace.values.toml"
+    },
+    {
+      "id": "notice",
+      "label": "Notice",
+      "description": "A notice screen: a planned maintenance window, its details and one way on, with Enter.",
+      "template": "notice.toml",
+      "values": "notice.values.toml"
+    },
+    {
+      "id": "right-to-left",
+      "label": "Right to left",
+      "description": "A settings screen in Arabic, right to left (dir = \"rtl\"), mixing Arabic labels with left-to-right values such as a version number.",
+      "template": "right-to-left.toml",
+      "values": "right-to-left.values.toml"
+    },
+    {
+      "id": "settings",
+      "label": "Settings",
+      "description": "A settings form with two text entries and a choice of theme, answered with OK (Enter) and Back (Escape).",
+      "template": "settings.toml",
+      "values": "settings.values.toml"
+    },
+    {
+      "id": "treemap",
+      "label": "Treemap",
+      "description": "A treemap of disk usage with the table that lists the same items, so that the tiles are never the only way to reach them.",
+      "template": "treemap.toml",
+      "values": "treemap.values.toml"
+    }
+  ]
+}
