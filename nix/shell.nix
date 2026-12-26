@@ -6,7 +6,8 @@
 # rustc, cargo and lld for the page engine's .wasm, rustfmt and clippy for
 # the gates, git for cargo's git fetches, bun and TypeScript (tsc) for the
 # page code, python3 for the checks, gzip and brotli for the sizes in
-# playground/MANIFEST.md. No flake: nixpkgs is fetched at the one revision
+# playground/MANIFEST.md, node and Chromium for the browser check
+# (tests/playground-check.mjs). No flake: nixpkgs is fetched at the one revision
 # of pins.json (bun 1.4.5, typescript 7.0.2, rustc 1.100.1).
 #
 #   nix-shell nix/shell.nix --run 'sh scripts/build-playground.sh'
@@ -43,7 +44,11 @@ pkgs.mkShell {
     pkgs.python3
     pkgs.gzip
     pkgs.brotli
+    pkgs.nodejs
+    pkgs.chromium
   ];
-  # The .wasm is linked with lld's wasm-ld.
+  # The .wasm is linked with lld's wasm-ld; the browser check finds
+  # Chromium here.
   CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_LINKER = "wasm-ld";
+  CHROME = "${pkgs.chromium}/bin/chromium";
 }
