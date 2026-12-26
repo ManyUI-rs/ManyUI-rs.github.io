@@ -11,14 +11,22 @@
 //! page is data, and this crate adds no check of its own and no way around
 //! one.
 //!
+//! The page acts as the host of the text entries it draws (PG-03): it
+//! sends each entry intent to [`entry`], which checks it against the
+//! document shown, applies it with `TextEdit::apply` to the parameters the
+//! entry's `value` and `caret` name (TP-10b), and answers the new values,
+//! an overlay over the Values text, with the document filled again at a new
+//! revision. [`lines`] draws a document as `manyui-cli` writes it, for the
+//! Line mode view (PG-23).
+//!
 //! Errors are those of the crates, by their `Display`, which names keys,
 //! widget IDs and parameters, never a value (TP-11). A syntax error carries
 //! the line and column the `toml` crate gave; the `toml` crate's own
 //! `Display`, which prints the source line, is never used (the template
 //! crate keeps only its message).
 //!
-//! The page calls [`fill`] and [`parameters`] with a JSON request; on
-//! `wasm32`, the exports of `abi` carry those calls.
+//! The page calls [`fill`], [`parameters`], [`entry`] and [`lines`] with a
+//! JSON request; on `wasm32`, the exports of `abi` carry those calls.
 
 use manyui_core::Document;
 use manyui_json::JsonError;
@@ -28,11 +36,18 @@ use serde_json::{json, Map, Value};
 
 #[cfg(target_arch = "wasm32")]
 mod abi;
+mod entry;
+mod lines;
+mod overlay;
+
+pub use entry::entry;
+pub use lines::lines;
 
 /// The largest request, in bytes: a template and its values, each bounded
 /// by [`manyui_template::MAX_TEMPLATE_BYTES`], escaped as JSON strings
-/// (at most six bytes a byte, `\u00XX`), with room for the rest.
-pub const MAX_REQUEST_BYTES: usize = 12 * manyui_template::MAX_TEMPLATE_BYTES + 4096;
+/// (at most six bytes a byte, `\u00XX`), with room for the rest: the
+/// overlay, and the document shown, which `manyui-json` bounds itself.
+pub const MAX_REQUEST_BYTES: usize = 32 * manyui_template::MAX_TEMPLATE_BYTES;
 
 /// What [`fill`] reads.
 #[derive(Deserialize)]
@@ -42,6 +57,10 @@ struct FillRequest {
     template: String,
     /// The values, a TOML table, one key per parameter (TP-15).
     values: String,
+    /// The values the page edited as the host of its text entries, by
+    /// parameter, over `values` (PG-03); none by default.
+    #[serde(default)]
+    overlay: Map<String, Value>,
     /// The revision the host sets (TP-23); none by default.
     #[serde(default)]
     revision: Option<u64>,
@@ -63,10 +82,16 @@ enum Source {
     Template,
     /// Reading the values (`Values::from_toml`).
     Values,
+    /// Reading the values with the overlay over them.
+    Overlay,
     /// Filling the template with the values read (`Template::fill`).
     Fill,
-    /// Writing the filled document as `manyui-document/1`.
+    /// Reading or writing a document as `manyui-document/1`.
     Document,
+    /// Reading an intent as `manyui-intent/1`.
+    Intent,
+    /// Drawing the document as lines (`manyui-cli`).
+    Lines,
 }
 
 impl Source {
@@ -75,8 +100,11 @@ impl Source {
             Source::Request => "request",
             Source::Template => "template",
             Source::Values => "values",
+            Source::Overlay => "overlay",
             Source::Fill => "fill",
             Source::Document => "document",
+            Source::Intent => "intent",
+            Source::Lines => "lines",
         }
     }
 }
@@ -84,15 +112,28 @@ impl Source {
 /// Fill a template with its values.
 ///
 /// The request is `{"template": "<TOML>", "values": "<TOML>"}`, with an
-/// optional `"revision": n`. The answer is exactly `{"document":` followed
-/// by `manyui_json::encode`'s output and `}`, so that the page can take the
+/// optional `"overlay": {"<parameter>": "<text>" | n, …}`, the values
+/// edited in the view, over the values, and an optional `"revision": n`.
+/// The answer is exactly `{"document":` followed by
+/// `manyui_json::encode`'s output and `}`, so that the page can take the
 /// document's text as written, or `{"error": …}` (see [`error_json`]).
 pub fn fill(request: &str) -> String {
     let request: FillRequest = match read_request(request) {
         Ok(request) => request,
         Err(answer) => return answer,
     };
-    match fill_toml(&request.template, &request.values, request.revision) {
+    let filled = Template::load(&request.template)
+        .map_err(|error| template_error(Source::Template, &error))
+        .and_then(|template| {
+            fill_document(
+                &template,
+                &request.values,
+                &request.overlay,
+                request.revision,
+            )
+        })
+        .and_then(|document| encode(&document));
+    match filled {
         Ok(document) => format!("{{\"document\":{document}}}"),
         Err(answer) => answer,
     }
@@ -154,38 +195,63 @@ fn read_request<T: for<'de> Deserialize<'de>>(request: &str) -> Result<T, String
     })
 }
 
-/// Load, read the values, fill, and write the document; the error's
-/// answer otherwise.
-fn fill_toml(template: &str, values: &str, revision: Option<u64>) -> Result<String, String> {
-    let template =
-        Template::load(template).map_err(|error| template_error(Source::Template, &error))?;
-    let mut values = Values::from_toml(&template, values)
-        .map_err(|error| template_error(Source::Values, &error))?;
+/// Read the values, with the overlay over them, and fill; the error's
+/// answer otherwise. Errors in the values text keep their position; the
+/// overlay's have none, since it is no text the person wrote.
+fn fill_document(
+    template: &Template,
+    values: &str,
+    overlay: &Map<String, Value>,
+    revision: Option<u64>,
+) -> Result<Document, String> {
+    let mut values = overlay::read(template, values, overlay)?;
     if let Some(revision) = revision {
         values = values.revision(revision);
     }
-    let document: Document = template
+    template
         .fill(&values)
-        .map_err(|error| template_error(Source::Fill, &error))?;
-    manyui_json::encode(&document).map_err(|error| json_error(Source::Document, &error))
+        .map_err(|error| template_error(Source::Fill, &error))
 }
 
-/// The answer for a template error: its `Display`, and its line and
-/// column when it has some. A refused document also gives its code and
-/// IDs, as `web` gives them.
+/// A document as `manyui-document/1`, or the error's answer.
+fn encode(document: &Document) -> Result<String, String> {
+    manyui_json::encode(document).map_err(|error| json_error(Source::Document, &error))
+}
+
+/// The parameter a fill error names, for the page to find its key in the
+/// Values text when the error has no position.
+fn parameter_named(error: &TemplateError) -> Option<&str> {
+    match error {
+        TemplateError::UnknownParameter { name }
+        | TemplateError::MissingParameter { name }
+        | TemplateError::RepeatedParameter { name }
+        | TemplateError::ParameterType { name, .. }
+        | TemplateError::ParameterValue { name, .. }
+        | TemplateError::ParameterTooDeep { name }
+        | TemplateError::ParameterId { name } => Some(name.as_str()),
+        _ => None,
+    }
+}
+
+/// The answer for a template error: its `Display`, its line and column
+/// when it has some, and the parameter it names. A refused document also
+/// gives its code and IDs, as `web` gives them.
 fn template_error(source: Source, error: &TemplateError) -> String {
     let position = match error {
         TemplateError::Syntax { position, .. } => *position,
         _ => None,
     };
-    let extra = match error {
+    let mut extra = match error {
         TemplateError::Document(inner) => json_fields(inner),
         _ => Map::new(),
     };
+    if let Some(name) = parameter_named(error) {
+        extra.insert("parameter".to_owned(), Value::from(name));
+    }
     error_json(source, &error.to_string(), position, extra)
 }
 
-/// The answer for a document `manyui-json` would not write.
+/// The answer for a document `manyui-json` would not read or write.
 fn json_error(source: Source, error: &JsonError) -> String {
     error_json(source, &error.to_string(), None, json_fields(error))
 }
@@ -208,9 +274,11 @@ fn json_fields(error: &JsonError) -> Map<String, Value> {
 }
 
 /// `{"error": {"source", "message", "line"?, "column"?, …}}`: `source` is
-/// `request`, `template`, `values`, `fill` or `document`; `line` and
-/// `column` count from 1, in the text `source` names (columns in Unicode
-/// scalar values, as the template crate counts them).
+/// `request`, `template`, `values`, `overlay`, `fill`, `document`,
+/// `intent` or `lines`; `line` and `column` count from 1, in the text
+/// `source` names (columns in Unicode scalar values, as the template crate
+/// counts them). `parameter` names the parameter of a fill error, and
+/// `code`, `widget`, `item` and `trait` come with a refused document.
 fn error_json(
     source: Source,
     message: &str,

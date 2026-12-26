@@ -8,7 +8,7 @@ use std::path::Path;
 
 use serde_json::{json, Value};
 
-use crate::{fill, parameters};
+use crate::{entry, fill, lines, parameters};
 
 const ABOUT: &str = r#"# A comment before the format.
 format = "manyui-template/1"
@@ -186,4 +186,265 @@ fn every_gallery_example_fills() {
             example["id"]
         );
     }
+}
+
+// Text entries hosted by the page (PG-03, PG-13).
+
+const FORM: &str = r#"format = "manyui-template/1"
+screen_id = "form"
+title = "Form"
+
+[[widget]]
+type = "group"
+id = "main"
+label = ""
+
+[[widget]]
+in = "main"
+type = "text_entry"
+id = "name"
+label = "Name"
+value = { param = "name" }
+caret = { param = "name_caret" }
+max_length = 5
+enabled = true
+
+[[widget]]
+in = "main"
+type = "secret_entry"
+id = "pass"
+label = "Passphrase"
+length = { param = "pass_length" }
+cursor = false
+"#;
+
+const FORM_VALUES: &str = "# The person's comment stays.\nname = \"abc\"\nname_caret = 3\npass_length = 0\n";
+
+/// The form filled at `revision` with `overlay`: the document's text.
+fn form(overlay: Value, revision: u64) -> String {
+    let answer = fill(
+        &json!({ "template": FORM, "values": FORM_VALUES, "overlay": overlay, "revision": revision })
+            .to_string(),
+    );
+    assert!(answer.starts_with("{\"document\":"), "{answer}");
+    answer["{\"document\":".len()..answer.len() - 1].to_owned()
+}
+
+fn intent(widget: &str, revision: u64, edit: Value) -> Value {
+    json!({
+        "type": "entry",
+        "version": "manyui-intent/1",
+        "screen_id": "form",
+        "revision": revision,
+        "widget": widget,
+        "edit": edit,
+    })
+}
+
+/// Send `intent` on the form shown at `shown` with `overlay`, answered at
+/// `shown + 1`.
+fn edit(overlay: Value, shown: u64, intent: Value) -> Value {
+    let document = form(overlay.clone(), shown);
+    parse(&entry(
+        &json!({
+            "template": FORM,
+            "values": FORM_VALUES,
+            "overlay": overlay,
+            "revision": shown + 1,
+            "document": document,
+            "intent": intent,
+        })
+        .to_string(),
+    ))
+}
+
+/// The text entry `name` of a document's text.
+fn name_entry(document_text: &Value) -> Value {
+    let document = parse(document_text.as_str().expect("the document's text"));
+    document["root"]["children"][0].clone()
+}
+
+#[test]
+fn an_insert_goes_into_the_overlay_and_is_answered_at_the_new_revision() {
+    let answer = edit(json!({}), 1, intent("name", 1, json!({ "insert": "d" })));
+    assert!(answer.get("error").is_none(), "{answer}");
+    assert_eq!(answer["widget"], "name");
+    assert_eq!(answer["parameter"], "name");
+    assert_eq!(answer["clipped"], false);
+    assert_eq!(answer["overlay"], json!({ "name": "abcd", "name_caret": 4 }));
+    let document = parse(answer["document_text"].as_str().expect("a text"));
+    assert_eq!(document["revision"], 2);
+    let entry = &document["root"]["children"][0];
+    assert_eq!(entry["value"], "abcd");
+    assert_eq!(entry["caret"], 4);
+}
+
+#[test]
+fn a_backspace_composes_on_the_overlay() {
+    let overlay = json!({ "name": "abcd", "name_caret": 4 });
+    let answer = edit(overlay, 2, intent("name", 2, json!("backspace")));
+    assert_eq!(answer["overlay"], json!({ "name": "abc", "name_caret": 3 }));
+    let entry = name_entry(&answer["document_text"]);
+    assert_eq!(entry["value"], "abc");
+}
+
+#[test]
+fn a_caret_move_changes_only_the_caret() {
+    let answer = edit(json!({}), 1, intent("name", 1, json!({ "caret": "left" })));
+    assert_eq!(answer["overlay"], json!({ "name": "abc", "name_caret": 2 }));
+    let answer = edit(json!({}), 1, intent("name", 1, json!({ "caret": "home" })));
+    assert_eq!(answer["overlay"]["name_caret"], 0);
+    let answer = edit(json!({}), 1, intent("name", 1, json!({ "caret": { "to": 1 } })));
+    assert_eq!(answer["overlay"]["name_caret"], 1);
+}
+
+#[test]
+fn an_insert_is_clipped_to_the_maximum_length() {
+    let answer = edit(json!({}), 1, intent("name", 1, json!({ "insert": "defg" })));
+    assert_eq!(answer["clipped"], true);
+    assert_eq!(answer["overlay"]["name"], "abcde");
+}
+
+#[test]
+fn a_refused_intent_is_answered_with_the_screen_unchanged_at_a_new_revision() {
+    // A caret move to a position is bound to the revision shown.
+    let answer = edit(json!({}), 2, intent("name", 1, json!({ "caret": { "to": 1 } })));
+    assert_eq!(answer["refused"]["code"], "stale-revision");
+    assert_eq!(answer["overlay"], json!({}));
+    let document = parse(answer["document_text"].as_str().expect("a text"));
+    assert_eq!(document["revision"], 3);
+    assert_eq!(document["root"]["children"][0]["value"], "abc");
+
+    let answer = edit(json!({}), 1, intent("name", 1, json!({ "insert": "\u{7}" })));
+    assert_eq!(answer["refused"]["code"], "invalid-text");
+    let answer = edit(json!({}), 1, intent("other", 1, json!({ "insert": "a" })));
+    assert_eq!(answer["refused"]["code"], "unknown-widget");
+    let mut stale = intent("name", 1, json!({ "insert": "a" }));
+    stale["screen_id"] = json!("another");
+    let answer = edit(json!({}), 1, stale);
+    assert_eq!(answer["refused"]["code"], "stale-screen");
+}
+
+#[test]
+fn a_secret_entry_is_never_edited_and_its_characters_never_kept() {
+    let answer = edit(json!({}), 1, intent("pass", 1, json!({ "insert": "Zq9" })));
+    assert_eq!(answer["refused"]["code"], "unknown-widget");
+    assert_eq!(answer["overlay"], json!({}));
+    assert!(!answer.to_string().contains("Zq9"), "{answer}");
+}
+
+#[test]
+fn an_event_that_is_not_an_entry_intent_is_refused() {
+    let choice = json!({ "type": "choice", "version": "manyui-intent/1", "screen_id": "form", "choice": "ok" });
+    let answer = edit(json!({}), 1, choice);
+    assert_eq!(answer["error"]["source"], "intent");
+    let answer = edit(json!({}), 1, json!({ "type": "entry" }));
+    assert_eq!(answer["error"]["source"], "intent");
+}
+
+#[test]
+fn without_the_document_shown_the_engine_fills_it() {
+    let answer = parse(&entry(
+        &json!({
+            "template": FORM,
+            "values": FORM_VALUES,
+            "revision": 2,
+            "intent": intent("name", 1, json!({ "insert": "d" })),
+        })
+        .to_string(),
+    ));
+    assert_eq!(answer["overlay"]["name"], "abcd");
+}
+
+#[test]
+fn the_overlay_is_over_the_values_and_ignores_parameters_the_template_lacks() {
+    let text = form(json!({ "name": "zz", "name_caret": 2, "gone": "x" }), 1);
+    let entry = &parse(&text)["root"]["children"][0];
+    assert_eq!(entry["value"], "zz");
+    assert_eq!(entry["caret"], 2);
+}
+
+#[test]
+fn an_overlay_of_the_wrong_type_is_refused_by_name() {
+    let answer = parse(&fill(
+        &json!({ "template": FORM, "values": FORM_VALUES, "overlay": { "name_caret": "x" } })
+            .to_string(),
+    ));
+    assert_eq!(answer["error"]["source"], "overlay");
+    assert_eq!(answer["error"]["parameter"], "name_caret");
+}
+
+#[test]
+fn values_errors_keep_their_position_with_an_overlay() {
+    let answer = parse(&fill(
+        &json!({ "template": FORM, "values": "name = = 1\n", "overlay": { "name": "a" } })
+            .to_string(),
+    ));
+    assert_eq!(answer["error"]["source"], "values");
+    assert_eq!(answer["error"]["line"], 1);
+}
+
+#[test]
+fn a_fill_error_names_its_parameter() {
+    let answer = parse(&fill(&request(ABOUT, "")));
+    assert_eq!(answer["error"]["parameter"], "version");
+    let answer = parse(&fill(&request(ABOUT, "version = 1")));
+    assert_eq!(answer["error"]["parameter"], "version");
+}
+
+// Line mode (PG-23).
+
+fn gallery_document(name: &str) -> String {
+    let gallery = Path::new(env!("CARGO_MANIFEST_DIR")).join("../playground/gallery");
+    let read = |file: String| fs::read_to_string(gallery.join(file)).expect("a gallery file");
+    let answer = fill(&request(
+        &read(format!("{name}.toml")),
+        &read(format!("{name}.values.toml")),
+    ));
+    assert!(answer.starts_with("{\"document\":"), "{name}: {answer}");
+    answer["{\"document\":".len()..answer.len() - 1].to_owned()
+}
+
+fn lines_of(document: &str, terminal_bidi: bool) -> String {
+    let answer = parse(&lines(
+        &json!({ "document": document, "terminal_bidi": terminal_bidi }).to_string(),
+    ));
+    answer["lines"]
+        .as_str()
+        .unwrap_or_else(|| panic!("{answer}"))
+        .to_owned()
+}
+
+#[test]
+fn line_mode_draws_the_settings_form() {
+    let text = lines_of(&gallery_document("settings"), false);
+    for expected in ["Settings", "Device name", "node-a", "Time server", "Follow the system"] {
+        assert!(text.contains(expected), "{expected}: {text}");
+    }
+}
+
+#[test]
+fn line_mode_keeps_its_isolates_for_right_to_left_text_or_writes_visual_order() {
+    let document = gallery_document("right-to-left");
+    let logical = lines_of(&document, true);
+    assert!(logical.contains("الإعدادات"), "{logical}");
+    assert!(
+        logical.chars().any(|c| ('\u{2066}'..='\u{2069}').contains(&c)),
+        "no isolate: {logical}"
+    );
+    let visual = lines_of(&document, false);
+    assert!(visual.contains("English"), "{visual}");
+    assert!(
+        !visual.chars().any(manyui_core::is_bidi_control),
+        "a formatting character in visual order: {visual}"
+    );
+}
+
+#[test]
+fn line_mode_is_logical_by_default_and_refuses_what_is_not_a_document() {
+    let document = gallery_document("right-to-left");
+    let answer = parse(&lines(&json!({ "document": document }).to_string()));
+    assert_eq!(answer["lines"].as_str(), Some(lines_of(&document, true).as_str()));
+    let answer = parse(&lines(&json!({ "document": "{}" }).to_string()));
+    assert_eq!(answer["error"]["source"], "document");
 }
