@@ -1,0 +1,283 @@
+/* SPDX-FileCopyrightText: 2026 ManyUI-rs contributors
+   SPDX-License-Identifier: MIT
+
+   The playground's page (MUI-067). The site's colours; no external font,
+   no inline style (PG-10). The view's frame sets the web component's
+   colours for the light and dark themes (PG-05). */
+
+:root {
+  color-scheme: light dark;
+  --ink: #03062a;
+  --aqua: #23f3da;
+  --bg: #fff;
+  --fg: #35405a;
+  --title: var(--ink);
+  --line: #dce1ed;
+  --accent: #064fc9;
+  --panel: #f5f7fc;
+  --muted: #52607c;
+  --warn: #a12a00;
+  --mono: ui-monospace, "Noto Sans Mono", Menlo, Consolas, monospace;
+  --code: 0.875rem/1.5 var(--mono);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #080d29;
+    --fg: #c5cee9;
+    --title: #fafbff;
+    --line: #273153;
+    --accent: #72ebde;
+    --panel: #111838;
+    --muted: #a7b3d2;
+    --warn: #ffb08a;
+  }
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font: 1rem/1.5 system-ui, -apple-system, "Segoe UI", "Noto Sans", sans-serif;
+}
+/* The page's own rules stay out of the view's frame, which the web
+   component's stylesheet and the frame's theme style. */
+a:not(.frame *) { color: var(--accent); text-underline-offset: .2em; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+:is(h1, h2):not(.frame *) { color: var(--title); line-height: 1.2; }
+h1:not(.frame *) { font-size: 1.6rem; margin: 1rem 0 .5rem; }
+h2:not(.frame *) { font-size: 1.1rem; margin: 0; }
+code { font-family: var(--mono); font-size: .92em; }
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.skip { position: absolute; left: -100vw; }
+.skip:focus { left: 1rem; top: 1rem; background: var(--panel); padding: .5rem 1rem; z-index: 1; }
+
+/* The bar and the footer. */
+.bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .5rem 1.25rem;
+  padding: .75rem clamp(1rem, 3vw, 2rem);
+  background: var(--ink);
+  color: #fafbff;
+  --accent: var(--aqua);
+}
+.bar .brand { display: flex; }
+.bar .name { margin: 0; font-weight: 600; }
+.bar nav { display: flex; gap: 1rem; margin-inline-start: auto; }
+main, .foot { padding-inline: clamp(1rem, 3vw, 2rem); }
+.foot {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr));
+  gap: 1rem 2rem;
+  margin-top: 2rem;
+  padding-block: 1.5rem;
+  border-top: 1px solid var(--line);
+  font-size: .9rem;
+}
+
+.notice {
+  max-width: 60rem;
+  padding: .5rem 1rem;
+  border-inline-start: 4px solid var(--accent);
+  background: var(--panel);
+}
+.notice p { margin: .4rem 0; }
+.boot { font-weight: 600; }
+.hint, .empty, .examples-status { color: var(--muted); font-size: .9rem; }
+
+/* The examples. */
+.examples { margin: 1rem 0; }
+.examples summary { cursor: pointer; padding: .25rem 0; }
+.examples summary h2 { display: inline; }
+.example-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  gap: .5rem;
+  margin: .5rem 0;
+  padding: 0;
+  list-style: none;
+}
+.example-list li {
+  padding: .5rem .75rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel);
+}
+.example-list p { margin: .25rem 0 0; font-size: .85rem; color: var(--muted); }
+.example-list button[aria-current="true"] { outline: 2px solid var(--accent); }
+
+/* Buttons and tabs: targets of at least 44 px high (MUI-030). */
+button:not(.frame *) {
+  min-height: 44px;
+  padding: .4rem .9rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--title);
+  font: inherit;
+  cursor: pointer;
+}
+button.small { min-height: 44px; padding: .25rem .75rem; font-size: .9rem; }
+.tabs-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .5rem; }
+.tabs { display: flex; gap: .25rem; }
+.tabs [role="tab"] {
+  border-bottom-width: 3px;
+  border-radius: 6px 6px 0 0;
+}
+.tabs [role="tab"][aria-selected="true"] {
+  border-bottom-color: var(--accent);
+  background: var(--panel);
+  font-weight: 600;
+}
+
+/* The two columns; one below 60rem. */
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 1.5rem;
+  align-items: start;
+}
+@media (max-width: 60rem) {
+  .columns { grid-template-columns: minmax(0, 1fr); }
+}
+.panel { margin-top: .5rem; }
+
+/* The editors (PG-34): the gutter and the text area share font, line
+   height and padding, so that each number stays beside its line; the
+   gutter's extra bottom padding lets it scroll as far as the text area,
+   whose horizontal scroll bar takes room. */
+.editor {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  height: min(36rem, 70vh);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--bg);
+}
+.gutter, .editor textarea {
+  margin: 0;
+  padding: .5rem;
+  font: var(--code);
+  tab-size: 4;
+}
+.gutter {
+  min-width: 3.5em;
+  padding-bottom: 3rem;
+  overflow: hidden;
+  text-align: end;
+  color: var(--muted);
+  background: var(--panel);
+  border-inline-end: 1px solid var(--line);
+  user-select: none;
+}
+.editor textarea {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  resize: none;
+  white-space: pre;
+  overflow: auto;
+  background: transparent;
+  color: var(--fg);
+}
+.editor:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; }
+.editor textarea:focus-visible { outline: none; }
+.values-tools { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem 1rem; margin-top: .5rem; }
+.parameters ul { margin: .25rem 0; padding-inline-start: 1.25rem; font-size: .9rem; }
+
+/* The check's errors: each a button to its place. */
+.check { margin-top: 1rem; }
+.check p { margin: .25rem 0; }
+.errors { margin: 0; padding: 0; list-style: none; }
+.errors li { margin: .25rem 0; color: var(--warn); }
+.errors button {
+  width: 100%;
+  text-align: start;
+  color: var(--warn);
+  border-color: currentColor;
+  font: var(--code);
+  white-space: pre-wrap;
+}
+
+/* The view. */
+.view-controls { display: flex; flex-wrap: wrap; gap: .5rem 1rem; margin-bottom: .5rem; }
+.view-controls fieldset { margin: 0; padding: .25rem .75rem; border: 1px solid var(--line); border-radius: 6px; }
+.view-controls label { display: inline-flex; align-items: center; gap: .3rem; min-height: 44px; margin-inline-end: .75rem; }
+.stale, .nothing {
+  margin: .5rem 0;
+  padding: .4rem .75rem;
+  border: 2px dashed var(--warn);
+  color: var(--warn);
+}
+.view[data-stale="true"] .frame,
+.view[data-stale="true"] .json { opacity: .55; }
+.frame-scroll { overflow-x: auto; }
+.frame {
+  width: 100%;
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--view-bg);
+  color: var(--view-fg);
+}
+/* The width classes (MUI-044): compact below 600 px, medium below 960 px,
+   expanded from 960 px; the frame keeps its width and scrolls when the
+   column is narrower. */
+.frame[data-width="compact"] { width: 360px; }
+.frame[data-width="medium"] { width: 720px; }
+.frame[data-width="expanded"] { width: 1024px; }
+.frame[data-theme="light"] {
+  color-scheme: light;
+  --view-bg: #fff;
+  --view-fg: #1d2333;
+}
+.frame[data-theme="dark"] {
+  color-scheme: dark;
+  --view-bg: #10152e;
+  --view-fg: #e6eaf5;
+  --manyui-tone-positive: #6cc070;
+  --manyui-tone-caution: #f0a648;
+  --manyui-tone-warning: #ff7b7d;
+  --manyui-tile-separator: #10152e;
+  --manyui-frame-fill: #1b2240;
+  --manyui-tile-text: #fff;
+  --manyui-tile-halo: rgb(0 0 0 / 0.6);
+  --manyui-name-background: rgb(16 21 46 / 0.9);
+  --manyui-untrusted-background: rgb(255 255 255 / 0.06);
+  --manyui-selection: #fff;
+  --manyui-link: #8ab4ff;
+}
+.json {
+  max-height: 70vh;
+  margin: 0;
+  padding: .75rem;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel);
+  font: var(--code);
+}
+
+/* The intents. */
+.intents { margin-top: 1.5rem; }
+.intent-list { margin: 0; padding: 0; list-style: none; max-height: 24rem; overflow: auto; }
+.intent-list li { margin: .5rem 0; padding: .5rem .75rem; border: 1px solid var(--line); border-radius: 6px; }
+.intent-list pre { margin: 0; font: var(--code); white-space: pre-wrap; overflow-wrap: anywhere; }
+.intent-list .note { margin: .25rem 0 0; font-size: .85rem; color: var(--muted); }
+
+@media (forced-colors: active) {
+  .tabs [role="tab"][aria-selected="true"] { border-bottom-color: Highlight; }
+  .stale, .nothing { border-color: CanvasText; }
+}

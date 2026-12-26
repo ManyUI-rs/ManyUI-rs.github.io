@@ -1,0 +1,209 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: 2026 ManyUI-rs contributors
+# SPDX-License-Identifier: MIT
+#
+# Build the playground on the build machine (PG-30 to PG-32): the page
+# engine's .wasm into playground/wasm/ and the page code into
+# playground/js/, each built twice and compared byte for byte, then
+# playground/MANIFEST.md with the source revisions, the toolchain, and each
+# built file's SHA-256 and raw, gzip and brotli sizes.
+#
+#   nix-shell nix/shell.nix --run 'sh scripts/build-playground.sh'
+#
+# Run it from a checkout of a commit: it refuses uncommitted changes
+# outside what it writes, and a bun or tsc other than the pinned ones.
+# Build paths are remapped, so that the module names no directory or
+# account of the machine that built it. The built files are then
+# committed, and the deploy workflow publishes them as they are.
+set -eu
+
+# The pinned majors and minors (nix/pins.json gives bun 1.4.5 and
+# TypeScript 7.0.2), as web's scripts/package.sh.
+BUN_PIN=1.4
+TSC_PIN=7.0
+# The page engine's budget, compressed with brotli -q 11 (PG-32 sets 1 MiB
+# for the raster module, the largest; this one is far smaller).
+ENGINE_BUDGET=524288
+
+root=$(cd "$(dirname "$0")/.." && pwd)
+cd "$root"
+
+fail() {
+    echo "build-playground.sh: $*" >&2
+    exit 1
+}
+
+if [ -n "$(git status --porcelain --untracked-files=no -- . \
+    ':(exclude)playground/MANIFEST.md' ':(exclude)playground/js' ':(exclude)playground/wasm')" ]; then
+    fail "uncommitted changes; commit first"
+fi
+[ -f engine/Cargo.lock ] || fail "engine/Cargo.lock is missing: run (cd engine && cargo generate-lockfile) once, review it and commit it"
+
+for tool in bun tsc rustc cargo python3 gzip brotli; do
+    command -v "$tool" > /dev/null || fail "$tool is not on PATH; run it in nix-shell nix/shell.nix"
+done
+bun_version=$(bun --version)
+tsc_version=$(tsc --version | sed "s/^Version //")
+case "$bun_version" in
+    "$BUN_PIN".*) ;;
+    *) fail "bun $bun_version, not the pinned $BUN_PIN.x; run it in nix-shell nix/shell.nix" ;;
+esac
+case "$tsc_version" in
+    "$TSC_PIN".* | *" $TSC_PIN".*) ;;
+    *) fail "tsc $tsc_version, not the pinned $TSC_PIN.x; run it in nix-shell nix/shell.nix" ;;
+esac
+nixpkgs=$(sed -n 's/.*"rev": *"\([0-9a-f]*\)".*/\1/p' nix/pins.json)
+
+# The revisions: the site's commit, manyui-rs as engine/Cargo.toml pins it
+# (the same for its three crates), the web package as its manifest gives
+# it. The page shows them (PG-02): it must name the same ones.
+site=$(git rev-parse HEAD)
+manyui_rs=""
+for crate in manyui-core manyui-json manyui-template; do
+    rev=$(sed -n "s/^$crate = .*rev = \"\([0-9a-f]*\)\".*/\1/p" engine/Cargo.toml)
+    [ -n "$rev" ] || fail "$crate is not pinned by revision in engine/Cargo.toml"
+    [ -z "$manyui_rs" ] || [ "$rev" = "$manyui_rs" ] || fail "engine/Cargo.toml pins manyui-rs at two revisions"
+    manyui_rs=$rev
+done
+web=$(sed -n 's/^| ManyUI-rs\/web | `\([0-9a-f]*\)` |$/\1/p' playground/vendor/web/MANIFEST.md)
+[ -n "$web" ] || fail "playground/vendor/web/MANIFEST.md names no web revision"
+grep -q "manyui-rs/commit/$manyui_rs" playground/index.html \
+    || fail "playground/index.html does not show manyui-rs $manyui_rs"
+grep -q "web/commit/$web" playground/index.html \
+    || fail "playground/index.html does not show web $web"
+web_module=$(sed -n 's/^const WEB_PACKAGE = "\([^"]*\)";$/\1/p' playground/ts/main.ts)
+[ -f "playground/vendor/web/$web_module" ] || fail "main.ts loads $web_module, which is not vendored"
+
+# The vendored package and the gallery's index, before building.
+python3 -I scripts/verify-playground.py --allow-unbuilt
+python3 -I scripts/gallery.py check-index
+
+work=$(mktemp -d)
+trap 'command rm -rf "$work"' EXIT
+
+cargo_home=${CARGO_HOME:-$HOME/.cargo}
+export RUSTFLAGS="--remap-path-prefix=$cargo_home=/cargo --remap-path-prefix=$root=/src"
+export CARGO_NET_GIT_FETCH_WITH_CLI=true
+
+# The engine's native tests, the gallery's examples among them.
+(cd engine && cargo test --locked)
+
+# The page engine, built twice from scratch for the target: the second
+# build must give the same bytes (PG-31).
+built=engine/target/wasm32-unknown-unknown/release/manyui_playground.wasm
+for pass in first second; do
+    command rm -rf engine/target/wasm32-unknown-unknown
+    (cd engine && cargo build --locked --release --target wasm32-unknown-unknown)
+    command cp -f "$built" "$work/$pass.wasm"
+done
+cmp -s "$work/first.wasm" "$work/second.wasm" || fail "two builds of the page engine differ"
+for path in "$root" "$cargo_home" "${HOME:-}"; do
+    [ -n "$path" ] && [ "$path" != / ] || continue
+    if grep -a -q -F -e "$path" "$work/first.wasm"; then
+        fail "a build path is left in the page engine"
+    fi
+done
+# The module imports nothing and exports the page's calls (PG-10).
+python3 -I - "$work/first.wasm" <<'EOF'
+import sys
+
+data = open(sys.argv[1], "rb").read()
+if data[:8] != b"\0asm\1\0\0\0":
+    sys.exit("build-playground.sh: not a WebAssembly module")
+
+
+def leb(at):
+    value = shift = 0
+    while True:
+        byte = data[at]
+        at += 1
+        value |= (byte & 0x7F) << shift
+        shift += 7
+        if byte < 0x80:
+            return value, at
+
+
+def name(at):
+    length, at = leb(at)
+    return data[at : at + length].decode(), at + length
+
+
+at, exports = 8, set()
+while at < len(data):
+    section = data[at]
+    size, at = leb(at + 1)
+    end = at + size
+    if section == 2:
+        count, _ = leb(at)
+        if count:
+            sys.exit("build-playground.sh: the page engine imports %d items" % count)
+    if section == 7:
+        count, at = leb(at)
+        for _ in range(count):
+            export, at = name(at)
+            at += 1
+            _, at = leb(at)
+            exports.add(export)
+    at = end
+needed = {
+    "memory",
+    "playground_alloc",
+    "playground_free",
+    "playground_fill",
+    "playground_parameters",
+    "playground_answer",
+}
+if not needed <= exports:
+    sys.exit("build-playground.sh: the page engine lacks " + ", ".join(sorted(needed - exports)))
+EOF
+
+# The page code, built twice.
+sh scripts/build-ts.sh "$work/js"
+sh scripts/build-ts.sh "$work/js-again"
+diff -r "$work/js" "$work/js-again" > /dev/null || fail "two builds of the page code differ"
+
+command rm -rf playground/js playground/wasm
+mkdir -p playground/js playground/wasm
+command cp -f "$work/first.wasm" playground/wasm/manyui_playground.wasm
+command cp -f "$work/js/"*.js playground/js/
+
+engine_br=$(brotli -c -q 11 playground/wasm/manyui_playground.wasm | wc -c | tr -d ' ')
+[ "$engine_br" -le "$ENGINE_BUDGET" ] \
+    || fail "the page engine is $engine_br bytes with brotli, over its budget of $ENGINE_BUDGET"
+
+{
+    echo "<!--"
+    echo "SPDX-FileCopyrightText: 2026 ManyUI-rs contributors"
+    echo "SPDX-License-Identifier: MIT"
+    echo "-->"
+    echo
+    echo "# The playground's built files"
+    echo
+    echo "Built by scripts/build-playground.sh (PG-31), each built twice and compared. MIT; see ../LICENSE."
+    echo
+    echo "| Source | Revision |"
+    echo "|---|---|"
+    echo "| ManyUI-rs/manyui-rs.github.io | \`$site\` |"
+    echo "| manyui-core, manyui-json, manyui-template (page engine) | \`$manyui_rs\` |"
+    echo "| ManyUI-rs/web (vendor/web, unchanged) | \`$web\` |"
+    echo "| rustc | \`$(rustc --version)\` |"
+    echo "| bun | \`$bun_version\` |"
+    echo "| tsc | \`$tsc_version\` |"
+    echo "| nixpkgs (nix/pins.json) | \`$nixpkgs\` |"
+    echo
+    echo "Budget: the page engine at most $ENGINE_BUDGET bytes with brotli -q 11 (PG-32). The web package's own sizes are in vendor/web/MANIFEST.md."
+    echo
+    echo "| File | SHA-256 | Bytes | gzip -9 | brotli -q 11 |"
+    echo "|---|---|---|---|---|"
+    for file in $(cd playground && find js wasm -type f | LC_ALL=C sort); do
+        path="playground/$file"
+        sum=$(sha256sum "$path" | cut -d' ' -f1)
+        raw=$(wc -c < "$path" | tr -d ' ')
+        gz=$(gzip -9n < "$path" | wc -c | tr -d ' ')
+        br=$(brotli -c -q 11 "$path" | wc -c | tr -d ' ')
+        echo "| \`$file\` | \`$sum\` | $raw | $gz | $br |"
+    done
+} > playground/MANIFEST.md
+
+python3 -I scripts/verify-playground.py
+echo "playground/MANIFEST.md"
