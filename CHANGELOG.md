@@ -12,6 +12,34 @@ All notable changes to the site are listed here. The format follows
 
 ### Added
 
+- The playground's step 4c (MUI-067): the Web terminal tab, the document
+  drawn by the `webterminal` component, `manyui-tui` in the page, so the
+  TUI's cells, from the package `manyui-webterminal-358dcda27103`
+  (webterminal `358dcda`, manyui-rs `e0798cd`) vendored in
+  `playground/vendor/webterminal/`, fetched only when the tab is first
+  opened (PG-32). A fixed grid of 80 × 24, 80 × 25, 100 × 30 or 128 × 48
+  cells (PG-04) and a dark or light scheme following the page's (PG-05);
+  keys decoded as the TUI decodes them, Escape then Tab leaving the view;
+  edits of text entries hosted through the edited values as for the Web
+  and Raster tabs (PG-03), choices and item intents in the intents pane,
+  Escape and Ctrl+C noted as the host's outcomes; a secret entry takes no
+  key (PG-13). Until the build machine copies the package in, the
+  directory is a placeholder whose README says which package goes there.
+- `verify-playground.py` checks `vendor/webterminal/` against its
+  package's manifest, and says that it skips a placeholder only with
+  `--allow-unbuilt`; `build-playground.sh` checks that the package is
+  built with the page engine's manyui-rs revision, that `main.ts` loads
+  its module and the page shows its revision, and keeps its module under
+  MUI-036's 512 KiB with brotli; the deploy copies `vendor/webterminal/`;
+  the page lists its revision, its manifest and its licences (ratatui and
+  the crates it brings, MIT or MIT or Apache-2.0, foldhash under Zlib,
+  ryu under Apache-2.0 or BSL-1.0, memchr under the Unlicense or MIT).
+- Browser checks of the Web terminal tab: the package fetched only when
+  the tab opens, the document's text drawn at 80 × 24, Tab and the arrows
+  moving the focus, typing through the edited values, Enter on a choice
+  giving its intent, the scheme and a grid size, a secret's characters
+  reaching no pane, and no policy violation.
+
 - The Web view draws instruments with anywidget-instruments' own front end
   (MUI-056): the web package `manyui-web-f82c81c0c28d` (web `f82c81c`)
   replaces `manyui-web-1c7fbb7294a7`, with its `instruments/`, the
