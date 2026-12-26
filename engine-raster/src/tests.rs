@@ -111,13 +111,11 @@ fn centre(frame: &Value, key: &str) -> (f64, f64) {
 }
 
 fn click(session: &mut Session, (x, y): (f64, f64)) -> Value {
-    let down = parse(&session.pointer(
-        &json!({ "type": "down", "x": x, "y": y, "time_ms": 1000.0 }).to_string(),
-    ));
+    let down = parse(
+        &session.pointer(&json!({ "type": "down", "x": x, "y": y, "time_ms": 1000.0 }).to_string()),
+    );
     assert!(down.get("frame").is_some(), "{down}");
-    parse(&session.pointer(
-        &json!({ "type": "up", "x": x, "y": y, "time_ms": 1050.0 }).to_string(),
-    ))
+    parse(&session.pointer(&json!({ "type": "up", "x": x, "y": y, "time_ms": 1050.0 }).to_string()))
 }
 
 #[test]
@@ -137,9 +135,9 @@ fn a_document_draws() {
     let nodes = frame["access"]["nodes"].as_array().unwrap();
     assert_eq!(nodes[0]["role"], "window");
     // The text as drawn, which may hold its isolate's marks.
-    assert!(nodes
-        .iter()
-        .any(|node| node["name"].as_str().is_some_and(|name| name.contains("Hello"))));
+    assert!(nodes.iter().any(|node| node["name"]
+        .as_str()
+        .is_some_and(|name| name.contains("Hello"))));
     assert_eq!(frame["focused_entry"], Value::Null);
 }
 
@@ -147,7 +145,11 @@ fn a_document_draws() {
 fn the_pixels_are_the_frame_in_rgba() {
     let mut session = Session::new();
     assert!(session.pixels().is_empty());
-    draw(&mut session, &screen("s", vec![text("t", "Hello")]), "replace");
+    draw(
+        &mut session,
+        &screen("s", vec![text("t", "Hello")]),
+        "replace",
+    );
     let pixels = session.pixels();
     assert_eq!(pixels.len(), (WIDTH * HEIGHT * 4) as usize);
     assert!(pixels.chunks(4).all(|pixel| pixel[3] == 0xFF));
@@ -195,7 +197,10 @@ fn a_refusal_carries_no_text() {
     let document = screen("s", vec![text("t", &format!("{SECRET} 名"))]);
     let answer = session.draw(&request(&document, "light", "refuse"));
     assert!(answer.contains("missing-glyph"), "{answer}");
-    assert!(!answer.contains(SECRET) && !answer.contains('名'), "{answer}");
+    assert!(
+        !answer.contains(SECRET) && !answer.contains('名'),
+        "{answer}"
+    );
     // A document manyui-json refuses: its code, never its text.
     let broken = manyui_json::encode(&document)
         .unwrap()
@@ -214,16 +219,15 @@ fn a_size_out_of_bounds_is_refused() {
     let document = manyui_json::encode(&screen("s", vec![text("t", "Hello")])).unwrap();
     let mut session = Session::new();
     for (width, height) in [(100, 768), (1024, 100), (4096, 768), (1024, 4096)] {
-        let answer = parse(
-            &session.draw(
+        let answer =
+            parse(&session.draw(
                 &json!({ "document": document, "width": width, "height": height }).to_string(),
-            ),
-        );
+            ));
         assert_eq!(answer["error"]["code"], "canvas-size", "{answer}");
     }
-    let answer = parse(&session.draw(
-        &json!({ "document": document, "width": 1920, "height": 1080 }).to_string(),
-    ));
+    let answer = parse(
+        &session.draw(&json!({ "document": document, "width": 1920, "height": 1080 }).to_string()),
+    );
     // Scale::for_display: 1.25 from 1080 lines.
     assert_eq!(answer["frame"]["quarters"], 5, "{answer}");
 }
@@ -260,9 +264,10 @@ fn a_click_on_a_button_gives_an_intent() {
     assert_eq!(intent["type"], "choice", "{answer}");
     assert_eq!(intent["choice"], "apply");
     // Nowhere: no key.
-    let answer = parse(&session.pointer(
-        &json!({ "type": "down", "x": -5.0, "y": 3.0, "time_ms": 2000.0 }).to_string(),
-    ));
+    let answer =
+        parse(&session.pointer(
+            &json!({ "type": "down", "x": -5.0, "y": 3.0, "time_ms": 2000.0 }).to_string(),
+        ));
     assert_eq!(answer["outcome"]["type"], "none", "{answer}");
 }
 

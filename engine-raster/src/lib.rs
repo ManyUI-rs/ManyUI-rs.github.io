@@ -427,7 +427,10 @@ impl Session {
         let keys: Vec<RasterKey> = match request {
             PointerRequest::Down { x, y, time_ms } => {
                 let target = self.hit(x, y);
-                self.clicks.press(target, millis(time_ms)).into_iter().collect()
+                self.clicks
+                    .press(target, millis(time_ms))
+                    .into_iter()
+                    .collect()
             }
             PointerRequest::Up { x, y, time_ms } => {
                 let target = self.hit(x, y);
@@ -639,7 +642,11 @@ fn is_text_entry(document: &Document, id: &str) -> bool {
 /// it may quote the request, and so the text typed.
 fn read_request<T: for<'de> Deserialize<'de>>(request: &str) -> Result<T, String> {
     if request.len() > MAX_REQUEST_BYTES {
-        return Err(error_json("request", "the request is too large", Map::new()));
+        return Err(error_json(
+            "request",
+            "the request is too large",
+            Map::new(),
+        ));
     }
     serde_json::from_str(request).map_err(|_| {
         error_json(
