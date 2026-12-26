@@ -3,8 +3,9 @@
 # SPDX-License-Identifier: MIT
 #
 # Build the playground on the build machine (PG-30 to PG-32): the page
-# engine's .wasm into playground/wasm/ and the page code into
-# playground/js/, each built twice and compared byte for byte, then
+# engine's and the raster module's .wasm into playground/wasm/ and the
+# page code into playground/js/, each built twice and compared byte for
+# byte, then
 # playground/MANIFEST.md with the source revisions, the toolchain, and each
 # built file's SHA-256 and raw, gzip and brotli sizes.
 #
@@ -24,6 +25,9 @@ TSC_PIN=7.0
 # The page engine's budget, compressed with brotli -q 11 (PG-32 sets 1 MiB
 # for the raster module, the largest; this one is far smaller).
 ENGINE_BUDGET=524288
+# The raster module's budget, with its embedded fonts: PG-32's 1 MiB with
+# brotli -q 11, so that it cannot grow silently.
+RASTER_BUDGET=1048576
 
 root=$(cd "$(dirname "$0")/.." && pwd)
 cd "$root"
@@ -38,6 +42,7 @@ if [ -n "$(git status --porcelain --untracked-files=no -- . \
     fail "uncommitted changes; commit first"
 fi
 [ -f engine/Cargo.lock ] || fail "engine/Cargo.lock is missing: run (cd engine && cargo generate-lockfile) once, review it and commit it"
+[ -f engine-raster/Cargo.lock ] || fail "engine-raster/Cargo.lock is missing: run (cd engine-raster && cargo generate-lockfile) once, review it and commit it"
 
 for tool in bun tsc rustc cargo python3 gzip brotli; do
     command -v "$tool" > /dev/null || fail "$tool is not on PATH; run it in nix-shell nix/shell.nix"
@@ -65,6 +70,21 @@ for crate in manyui-cli manyui-core manyui-json manyui-template; do
     [ -z "$manyui_rs" ] || [ "$rev" = "$manyui_rs" ] || fail "engine/Cargo.toml pins manyui-rs at two revisions"
     manyui_rs=$rev
 done
+# The raster module pins manyui-rs at the same revision, and manyui-raster
+# at a revision whose own manyui-rs pin is that one: one manyui-core in its
+# lock (PG-31).
+for crate in manyui-core manyui-json; do
+    rev=$(sed -n "s/^$crate = .*rev = \"\([0-9a-f]*\)\".*/\1/p" engine-raster/Cargo.toml)
+    [ "$rev" = "$manyui_rs" ] || fail "engine-raster/Cargo.toml pins $crate at ${rev:-no revision}, not manyui-rs $manyui_rs"
+done
+manyui_raster=$(sed -n 's/^manyui-raster = .*rev = "\([0-9a-f]*\)".*/\1/p' engine-raster/Cargo.toml)
+[ -n "$manyui_raster" ] || fail "manyui-raster is not pinned by revision in engine-raster/Cargo.toml"
+[ "$(grep -c '^name = "manyui-core"$' engine-raster/Cargo.lock)" = 1 ] \
+    || fail "engine-raster/Cargo.lock holds more than one manyui-core"
+grep -q "manyui-raster/commit/$manyui_raster" playground/index.html \
+    || fail "playground/index.html does not show manyui-raster $manyui_raster"
+grep -q '"../wasm/manyui_playground_raster.wasm"' playground/ts/main.ts \
+    || fail "main.ts does not load wasm/manyui_playground_raster.wasm"
 web=$(sed -n 's/^| ManyUI-rs\/web | `\([0-9a-f]*\)` |$/\1/p' playground/vendor/web/MANIFEST.md)
 [ -n "$web" ] || fail "playground/vendor/web/MANIFEST.md names no web revision"
 grep -q "manyui-rs/commit/$manyui_rs" playground/index.html \
@@ -85,31 +105,38 @@ cargo_home=${CARGO_HOME:-$HOME/.cargo}
 export RUSTFLAGS="--remap-path-prefix=$cargo_home=/cargo --remap-path-prefix=$root=/src"
 export CARGO_NET_GIT_FETCH_WITH_CLI=true
 
-# The engine's native tests, the gallery's examples among them.
+# The engines' native tests, the gallery's examples among them. The
+# raster module builds into engine/target/raster (engine-raster/.cargo).
 (cd engine && cargo test --locked)
+(cd engine-raster && cargo test --locked)
 
-# The page engine, built twice from scratch for the target: the second
-# build must give the same bytes (PG-31).
-built=engine/target/wasm32-unknown-unknown/release/manyui_playground.wasm
-for pass in first second; do
-    command rm -rf engine/target/wasm32-unknown-unknown
-    (cd engine && cargo build --locked --release --target wasm32-unknown-unknown)
-    command cp -f "$built" "$work/$pass.wasm"
-done
-cmp -s "$work/first.wasm" "$work/second.wasm" || fail "two builds of the page engine differ"
-for path in "$root" "$cargo_home" "${HOME:-}"; do
-    [ -n "$path" ] && [ "$path" != / ] || continue
-    if grep -a -q -F -e "$path" "$work/first.wasm"; then
-        fail "a build path is left in the page engine"
-    fi
-done
-# The module imports nothing and exports the page's calls (PG-10).
-python3 -I - "$work/first.wasm" <<'EOF'
+# Each module, built twice from scratch for the target: the second build
+# must give the same bytes (PG-31). Then no build path may be left in it,
+# and it must import nothing and export the page's calls (PG-10).
+#   module <crate directory> <target directory> <file name> <copy name> <export>…
+module() {
+    crate=$1 target=$2 file=$3 copy=$4
+    shift 4
+    built="$target/wasm32-unknown-unknown/release/$file"
+    for pass in first second; do
+        command rm -rf "$target/wasm32-unknown-unknown"
+        (cd "$crate" && cargo build --locked --release --target wasm32-unknown-unknown)
+        command cp -f "$built" "$work/$copy.$pass.wasm"
+    done
+    cmp -s "$work/$copy.first.wasm" "$work/$copy.second.wasm" || fail "two builds of $file differ"
+    for path in "$root" "$cargo_home" "${HOME:-}"; do
+        [ -n "$path" ] && [ "$path" != / ] || continue
+        if grep -a -q -F -e "$path" "$work/$copy.first.wasm"; then
+            fail "a build path is left in $file"
+        fi
+    done
+    python3 -I - "$work/$copy.first.wasm" "$file" "$@" <<'EOF'
 import sys
 
 data = open(sys.argv[1], "rb").read()
+module = sys.argv[2]
 if data[:8] != b"\0asm\1\0\0\0":
-    sys.exit("build-playground.sh: not a WebAssembly module")
+    sys.exit("build-playground.sh: %s is not a WebAssembly module" % module)
 
 
 def leb(at):
@@ -136,7 +163,7 @@ while at < len(data):
     if section == 2:
         count, _ = leb(at)
         if count:
-            sys.exit("build-playground.sh: the page engine imports %d items" % count)
+            sys.exit("build-playground.sh: %s imports %d items" % (module, count))
     if section == 7:
         count, at = leb(at)
         for _ in range(count):
@@ -145,19 +172,20 @@ while at < len(data):
             _, at = leb(at)
             exports.add(export)
     at = end
-needed = {
-    "memory",
-    "playground_alloc",
-    "playground_free",
-    "playground_fill",
-    "playground_parameters",
-    "playground_entry",
-    "playground_lines",
-    "playground_answer",
-}
+needed = set(sys.argv[3:])
 if not needed <= exports:
-    sys.exit("build-playground.sh: the page engine lacks " + ", ".join(sorted(needed - exports)))
+    sys.exit("build-playground.sh: %s lacks %s" % (module, ", ".join(sorted(needed - exports))))
 EOF
+}
+
+# The page engine (engine/target) and the raster module, which builds into
+# engine/target/raster (engine-raster/.cargo/config.toml).
+module engine engine/target manyui_playground.wasm engine \
+    memory playground_alloc playground_free playground_fill playground_parameters \
+    playground_entry playground_lines playground_answer
+module engine-raster engine/target/raster manyui_playground_raster.wasm raster \
+    memory raster_alloc raster_free raster_draw raster_key raster_pointer raster_notices \
+    raster_answer raster_pixels raster_pixels_len
 
 # The page code, built twice.
 sh scripts/build-ts.sh "$work/js"
@@ -166,15 +194,21 @@ diff -r "$work/js" "$work/js-again" > /dev/null || fail "two builds of the page 
 
 command rm -rf playground/js playground/wasm
 mkdir -p playground/js playground/wasm
-command cp -f "$work/first.wasm" playground/wasm/manyui_playground.wasm
-# The .wasm's REUSE sidecar, a committed source file, written again.
-printf '%s\n' "SPDX-FileCopyrightText: 2026 ManyUI-rs contributors" "SPDX-License-Identifier: MIT" \
-    > playground/wasm/manyui_playground.wasm.license
+command cp -f "$work/engine.first.wasm" playground/wasm/manyui_playground.wasm
+command cp -f "$work/raster.first.wasm" playground/wasm/manyui_playground_raster.wasm
+# The .wasm files' REUSE sidecars, committed source files, written again.
+for file in manyui_playground.wasm manyui_playground_raster.wasm; do
+    printf '%s\n' "SPDX-FileCopyrightText: 2026 ManyUI-rs contributors" "SPDX-License-Identifier: MIT" \
+        > "playground/wasm/$file.license"
+done
 command cp -f "$work/js/"*.js playground/js/
 
 engine_br=$(brotli -c -q 11 playground/wasm/manyui_playground.wasm | wc -c | tr -d ' ')
 [ "$engine_br" -le "$ENGINE_BUDGET" ] \
     || fail "the page engine is $engine_br bytes with brotli, over its budget of $ENGINE_BUDGET"
+raster_br=$(brotli -c -q 11 playground/wasm/manyui_playground_raster.wasm | wc -c | tr -d ' ')
+[ "$raster_br" -le "$RASTER_BUDGET" ] \
+    || fail "the raster module is $raster_br bytes with brotli, over PG-32's budget of $RASTER_BUDGET"
 
 {
     echo "<!--"
@@ -190,13 +224,15 @@ engine_br=$(brotli -c -q 11 playground/wasm/manyui_playground.wasm | wc -c | tr 
     echo "|---|---|"
     echo "| ManyUI-rs/manyui-rs.github.io | \`$site\` |"
     echo "| manyui-cli, manyui-core, manyui-json, manyui-template (page engine) | \`$manyui_rs\` |"
+    echo "| manyui-core, manyui-json (raster module) | \`$manyui_rs\` |"
+    echo "| ManyUI-rs/manyui-raster (raster module, without its \`private\` feature) | \`$manyui_raster\` |"
     echo "| ManyUI-rs/web (vendor/web, unchanged) | \`$web\` |"
     echo "| rustc | \`$(rustc --version)\` |"
     echo "| bun | \`$bun_version\` |"
     echo "| tsc | \`$tsc_version\` |"
     echo "| nixpkgs (nix/pins.json) | \`$nixpkgs\` |"
     echo
-    echo "Budget: the page engine at most $ENGINE_BUDGET bytes with brotli -q 11 (PG-32). The web package's own sizes are in vendor/web/MANIFEST.md."
+    echo "Budgets, with brotli -q 11 (PG-32): the page engine at most $ENGINE_BUDGET bytes, now $engine_br; the raster module, with its embedded fonts, loaded when the Raster tab is first opened, at most $RASTER_BUDGET bytes, now $raster_br. The web package's own sizes are in vendor/web/MANIFEST.md."
     echo
     echo "| File | SHA-256 | Bytes | gzip -9 | brotli -q 11 |"
     echo "|---|---|---|---|---|"

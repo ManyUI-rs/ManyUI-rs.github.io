@@ -8,10 +8,13 @@
   MANIFEST.md lists has that SHA-256, and the directory holds nothing else
   but MANIFEST.md, README.md and REUSE `.license` sidecars.
 - playground/MANIFEST.md, written by scripts/build-playground.sh: every
-  built file it lists has that SHA-256, and playground/js/ and
-  playground/wasm/ hold nothing it does not list. Until the build machine
-  has built the playground, the manifest says so and lists nothing: that
-  fails, unless --allow-unbuilt.
+  built file it lists has that SHA-256, playground/js/ and
+  playground/wasm/ hold nothing it does not list but REUSE `.license`
+  sidecars, and it lists both modules the page loads: the page engine and
+  the raster module (PG-32). Until the build machine has built the
+  playground, the manifest says so and lists nothing, or lists the files
+  of an earlier build without a module added since: that fails, unless
+  --allow-unbuilt, which the build itself passes before building.
 
 The deploy workflow runs it before publishing, so that the site never
 serves a file its manifest does not describe.
@@ -30,6 +33,9 @@ ROW = re.compile(r"^\| `([^`]+)` \| `([0-9a-f]{64})` \|")
 # since manyui-web-f82c81c0c28d; earlier packages listed the SHA-256 first.
 VENDOR_ROW = re.compile(r"^\| `([^`]+)` \| (?:[0-9]+ \| )?`([0-9a-f]{64})` \|")
 NOT_BUILT = "Not built yet"
+# The modules the page fetches: the page engine at start, the raster
+# module when the Raster tab is first opened.
+MODULES = ("wasm/manyui_playground.wasm", "wasm/manyui_playground_raster.wasm")
 
 
 def sha256(path):
@@ -92,6 +98,16 @@ def built(problems, allow_unbuilt):
         return 0
     check(PLAYGROUND, listed, problems)
     names = {name for name, _ in listed}
+    for module in MODULES:
+        if module not in names:
+            # Before a build, a module added since the last one is not
+            # built yet.
+            if allow_unbuilt:
+                print("verify-playground.py: %s is not built yet" % module)
+            else:
+                problems.append("playground/MANIFEST.md does not list %s" % module)
+        elif not (PLAYGROUND / (module + ".license")).is_file():
+            problems.append("missing: playground/%s.license" % module)
     for directory in ("js", "wasm"):
         for path in sorted((PLAYGROUND / directory).rglob("*")):
             if not path.is_file():
