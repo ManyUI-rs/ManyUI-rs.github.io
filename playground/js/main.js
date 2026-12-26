@@ -8,8 +8,14 @@ import { IntentsPane } from "./intents.js";
 import { pretty } from "./pretty.js";
 import { decodeShare, encodeShare, PREFIX, ShareError } from "./share.js";
 import { Tabs } from "./tabs.js";
-const WEB_PACKAGE = "manyui_web-1c7fbb7294a7-core-ebb59d91b0ab.wasm";
+const WEB_PACKAGE = "manyui_web-f82c81c0c28d-core-ebb59d91b0ab.wasm";
 const WEB_MODULE = new URL(`../vendor/web/${WEB_PACKAGE}`, import.meta.url);
+const INSTRUMENTS = {
+  module: new URL("../vendor/web/instruments/index.js", import.meta.url),
+  css: new URL("../vendor/web/instruments/index.css", import.meta.url),
+  contract: new URL("../vendor/web/instruments/contract.json", import.meta.url),
+  isolation: "page"
+};
 const ENGINE_MODULE = new URL("../wasm/manyui_playground.wasm", import.meta.url);
 const GALLERY = new URL("../gallery/", import.meta.url);
 const FIRST_EXAMPLE = "settings";
@@ -139,6 +145,7 @@ async function start() {
     manyui,
     labels: { ...LABELS },
     externalOrigins: [],
+    instruments: INSTRUMENTS,
     onIntent: (event) => {
       const note = intents.add(event);
       if (event.type === "entry") {
@@ -146,6 +153,12 @@ async function start() {
       }
     },
     onError: (refusal) => {
+      if (refusal.code.startsWith("instruments.")) {
+        const widget = refusal.widget ? ` (widget \`${refusal.widget}\`)` : "";
+        say(`Instruments are drawn as text: ${refusal.code}${widget}`);
+        console.warn(`manyui-web: ${refusal.code}${widget}`);
+        return;
+      }
       refused.last = refusal;
     }
   });
