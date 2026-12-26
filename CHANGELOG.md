@@ -18,9 +18,12 @@ All notable changes to the site are listed here. The format follows
   instruments included, draws in its light or dark palette. The frame's
   own dark tones are gone, and its background is the component's. The
   browser check checks the scheme at load and the Theme control's switch.
-- The vendored web package is `manyui-web-94bdf0e03108` (web `94bdf0e`, the
-  merge of dark-scheme, manyui-core `ebb59d9`), which has the `scheme`
-  option and `scheme()`, in place of `manyui-web-f82c81c0c28d`; `WEB_PACKAGE`
+- The vendored web package is `manyui-web-bfb52ab25476` (web `bfb52ab`, the
+  merge of instrument-updates after dark-scheme, manyui-core `ebb59d9`),
+  which has the `scheme` option and `scheme()`, draws an instrument again
+  when its traits change, so that the PackML stack light follows its state
+  after an example switch, and makes a stack light wide enough for its
+  labels, in place of `manyui-web-f82c81c0c28d`; `WEB_PACKAGE`
   and the revisions shown follow it. With the default `"inherit"`, the
   warning tone in dark now comes from the page's own override.
 - The Web terminal tab's grid fits the view's column by default (PG-04):
@@ -36,6 +39,51 @@ All notable changes to the site are listed here. The format follows
 
 ### Added
 
+- A simulated host in the playground (MUI-067, simulated hosts): an
+  example opts in by `"simulation"` in its entry of `gallery/index.json`,
+  which `gallery.py` writes from its `SIMULATIONS`. The new
+  `playground/ts/simulation.ts` holds `packml`, a deterministic PackML
+  state machine (ISA-TR88.00.02, 17 states, 9 commands, Production,
+  Maintenance and Manual modes) standing for the PLC behind the new PackML
+  example: command intents from any view are checked against the
+  machine's state and applied or refused, with a note in the intents
+  pane; acting states end with state complete after 1 s, and Execute
+  advances the speed, counts and availability every second. Each change
+  goes through the edited values and fills one new revision; state
+  changes are announced once; editing the source, Reset, another example
+  or a shared link stops its timers, and **Run the simulated PLC** starts
+  it again. Nothing is sent anywhere, and the example is a supervisory
+  mock-up with no emergency stop, never a safety function.
+- The gallery's PackML example and its Execute, Held and Aborted
+  variants, copied from manyui-rs `53ff57d`, a commit that changes only
+  fixtures and tests since the engine's pin `e0798cd`. Its order is
+  meant to open the Raster view unscrolled at 1024 × 768 (to be seen on
+  the build machine): the state and the stack light, then the speed
+  setpoint, the first text entry, which the Raster view focuses first
+  and scrolls into view, then the gauge, the commands, the unit mode and
+  the counts. The unit mode's choices are actions, "Switch to
+  Production", "Switch to Maintenance" and "Switch to Manual", with
+  their IDs unchanged, so that the Raster view's list draws its cursor,
+  a filled radio mark, on a command and never on a mode under "Current
+  mode". `gallery.py` copies from `GALLERY_REVISION`, which may be such
+  a later commit: `sync` and `check` fail unless the pin is its ancestor
+  and the files the page engine builds from are unchanged, so that a new
+  example needs no new pin for the engine, the raster module and the web
+  terminal package. `build-playground.sh` checks that the page shows
+  that revision.
+- Browser checks of the simulated PLC: its state table, the commands the
+  Web view disables in each state and no emergency stop, the unit mode's
+  switches in Aborted naming their mode and Switch to Maintenance
+  changing it, a second Start refused with the screen unchanged, Start
+  through Starting to Execute with the counts advancing, Hold and
+  Unhold, Abort, Clear and Reset, one announcement per state change,
+  editing the Values stopping it and Run starting it again, Reset and
+  another example stopping its timers, and no policy violation.
+- The page engine's overlay takes booleans, structured values (an
+  instrument's traits) and the absent marker as well as texts and
+  integers, each put in as the same TOML and read as the Values are
+  (TP-15), so that a simulated host writes through it; `null` and a value
+  of another type are refused by the parameter's name.
 - The playground's step 4c (MUI-067): the Web terminal tab, the document
   drawn by the `webterminal` component, `manyui-tui` in the page, so the
   TUI's cells, from the package `manyui-webterminal-a041f166c4a1`

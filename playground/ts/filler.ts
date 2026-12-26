@@ -49,8 +49,17 @@ export interface Parameter {
 
 export type ParametersAnswer = { parameters: Parameter[] } | { error: FillError };
 
-/** The values edited in the view, by parameter, over the Values text. */
-export type Overlay = Record<string, string | number>;
+/**
+ * A value of the overlay: JSON of its parameter's type (engine/src/overlay.rs):
+ * a text, an integer, a boolean, an object or an array for a structured
+ * value such as an instrument's traits, or `{ absent: true }` where the key
+ * may be absent.
+ */
+export type OverlayValue = string | number | boolean | OverlayValue[] | { [key: string]: OverlayValue };
+
+/** The values edited in the view, or written by a simulated host
+ * (simulation.ts), by parameter, over the Values text. */
+export type Overlay = Record<string, OverlayValue>;
 
 /** An edit of a text entry, as the page applied it as the host. */
 export interface EntryOutcome {

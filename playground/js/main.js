@@ -9,8 +9,9 @@ import { pretty } from "./pretty.js";
 import { RasterView } from "./raster.js";
 import { TerminalView } from "./webterminal.js";
 import { decodeShare, encodeShare, PREFIX, ShareError } from "./share.js";
+import { simulationFor } from "./simulation.js";
 import { Tabs } from "./tabs.js";
-const WEB_PACKAGE = "manyui_web-94bdf0e03108-core-ebb59d91b0ab.wasm";
+const WEB_PACKAGE = "manyui_web-bfb52ab25476-core-ebb59d91b0ab.wasm";
 const WEB_MODULE = new URL(`../vendor/web/${WEB_PACKAGE}`, import.meta.url);
 const INSTRUMENTS = {
   module: new URL("../vendor/web/instruments/index.js", import.meta.url),
@@ -150,9 +151,46 @@ async function start() {
     const note = intents.add(event);
     if (event.type === "entry") {
       serial(() => hostEntry(event, note));
+    } else {
+      simulation?.intent(event, note);
     }
   };
   const dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+  const simulationBox = element("simulation", HTMLElement);
+  const simulationStatus = element("simulation-status", HTMLElement);
+  const simulationRun = element("simulation-run", HTMLButtonElement);
+  let simulation = null;
+  const simulationHost = {
+    apply: (values, said) => {
+      setOverlay({ ...overlay, ...values });
+      update(true).then(() => {
+        if (said !== null)
+          say(said);
+      });
+    },
+    edited: () => overlay,
+    status: (text, running) => {
+      simulationStatus.textContent = text;
+      simulationRun.textContent = running ? "Restart the simulated PLC" : "Run the simulated PLC";
+    },
+    say: (text) => say(text)
+  };
+  const leaveSimulation = (example) => {
+    simulation?.stop("Stopped.");
+    simulation = example?.simulation ? simulationFor(example.simulation, simulationHost) : null;
+    simulationBox.hidden = simulation === null;
+  };
+  simulationRun.addEventListener("click", () => {
+    if (!simulation)
+      return;
+    simulation.stop("Starting from the Values…");
+    setOverlay({});
+    const shown = good;
+    update().then(() => {
+      if (simulation && good !== null && good !== shown)
+        simulation.start(JSON.parse(good));
+    });
+  });
   const web = mount(webHost, {
     manyui,
     labels: { ...LABELS },
@@ -258,7 +296,7 @@ async function start() {
     source: "document",
     message: `the web view refused the document: ${refusal.code}${refusal.widget ? ` (widget \`${refusal.widget}\`)` : ""}`
   });
-  const show = (errors) => {
+  const show = (errors, quiet = false) => {
     errorList.replaceChildren(...errors.map(errorItem));
     const outOfDate = errors.length > 0;
     viewSection.dataset.stale = String(outOfDate && good !== null);
@@ -271,7 +309,8 @@ async function start() {
       say(`${sourceLabel(first)}${where}: ${first.message}`);
     } else {
       status.textContent = "No errors: the template and the values check.";
-      say("No errors: the view is up to date.");
+      if (!quiet)
+        say("No errors: the view is up to date.");
     }
   };
   const errorItem = (error) => {
@@ -330,7 +369,7 @@ async function start() {
       return item;
     }));
   };
-  const accept = (document) => {
+  const accept = (document, quiet = false) => {
     good = document;
     try {
       intents.document(JSON.parse(document));
@@ -338,13 +377,13 @@ async function start() {
       intents.document(null);
     }
     drawn.clear();
-    show([]);
+    show([], quiet);
     if (fromLink) {
       sharedState.textContent = "It passes the check, and is drawn; it is still not an example of this site.";
     }
     drawOpen();
   };
-  const update = () => serial(async () => {
+  const update = (quiet = false) => serial(async () => {
     window.clearTimeout(timer);
     const mine = ++generation;
     const templateText = template.value;
@@ -353,7 +392,7 @@ async function start() {
       return;
     }
     if ("document" in answer) {
-      accept(answer.document);
+      accept(answer.document, quiet);
     } else {
       show([answer.error]);
     }
@@ -393,9 +432,18 @@ async function start() {
     window.clearTimeout(timer);
     timer = window.setTimeout(() => void update(), PAUSE_MS);
   };
-  template.textarea.addEventListener("input", later);
-  values.textarea.addEventListener("input", later);
+  const edited = () => {
+    if (simulation?.running) {
+      simulation.stop("Stopped: the template or the Values were edited. Run it again to start from the Values.");
+    }
+    later();
+  };
+  template.textarea.addEventListener("input", edited);
+  values.textarea.addEventListener("input", edited);
   element("reset", HTMLButtonElement).addEventListener("click", () => {
+    if (simulation?.running) {
+      simulation.stop("Stopped by Reset: the view shows the Values again. Run it again to start from them.");
+    }
     setOverlay({});
     say("The edited values were reset: the view shows the Values text again.");
     update();
@@ -479,6 +527,7 @@ async function start() {
       return response.text();
     }));
     leaveLink();
+    leaveSimulation(example);
     template.value = templateText ?? "";
     values.value = valuesText ?? "";
     setOverlay({});
@@ -487,7 +536,11 @@ async function start() {
     }
     button?.setAttribute("aria-current", "true");
     examplesStatus.textContent = `Open: ${example.label}.`;
+    const shown = good;
     await update();
+    if (simulation && good !== null && good !== shown) {
+      simulation.start(JSON.parse(good));
+    }
   };
   const openLink = async () => {
     if (!location.hash.startsWith(`#${PREFIX}`)) {
@@ -500,6 +553,7 @@ async function start() {
       values.value = source.values;
       setOverlay({});
       fromLink = true;
+      leaveSimulation(null);
       good = null;
       for (const other of examples.querySelectorAll("button[aria-current]")) {
         other.removeAttribute("aria-current");

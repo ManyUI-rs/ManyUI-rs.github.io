@@ -43,6 +43,14 @@
 //   (PG-03); Enter on a choice gives its intent, and Escape is shown as the
 //   host's outcome; the scheme and a grid size redraw (PG-04, PG-05); a
 //   secret entry's characters typed there reach no pane (PG-13);
+// - a simulated host (the PackML example's PLC, simulation.ts): its
+//   state table; the Web view disabling the commands the state does not
+//   allow, and no emergency stop; a second Start, clicked before the next
+//   revision, refused by the PLC with the screen unchanged; Start going
+//   through Starting to Execute, the counts advancing; Hold then Unhold;
+//   Abort, Clear, then Stopped, where Reset is needed before Start; each
+//   state change announced once; editing the Values stopping it, and Run
+//   starting it again; Reset and another example stopping its timers;
 // - no content security policy violation, and no exception.
 //
 // No dependency: node's http server, WebSocket and zlib. It needs the
@@ -588,6 +596,176 @@ async function main() {
         !(await page(screenText)).includes("Zq9"),
     );
     check("the web terminal works under the page's policy", (await csp()).length === 0, JSON.stringify(await csp()));
+
+    // A simulated host (MUI-067): the PackML example's PLC, in the page.
+    await click("#tab-web");
+    await page(`(() => {
+      window.__said = [];
+      const region = document.getElementById("announce");
+      new MutationObserver((records) => {
+        for (const record of records) for (const node of record.addedNodes) window.__said.push(node.textContent);
+      }).observe(region, { childList: true });
+      return true;
+    })()`);
+    // The state table, from the module itself (PackML, ISA-TR88.00.02).
+    const table = await page(`import("./js/simulation.js").then((m) => ({
+      production: Object.fromEntries(m.STATES.map((s) => [s, m.allowed(s, "Production").join(" ")])),
+      manualIdle: m.allowed("Idle", "Manual").join(" "),
+      complete: m.STATE_COMPLETE,
+    }))`);
+    const expected = {
+      Idle: "start stop abort", Starting: "stop abort", Execute: "stop hold suspend abort",
+      Completing: "stop abort", Complete: "reset stop abort", Resetting: "stop abort",
+      Holding: "stop abort", Held: "stop unhold abort", Unholding: "stop abort",
+      Suspending: "stop abort", Suspended: "stop unsuspend abort", Unsuspending: "stop abort",
+      Stopping: "abort", Stopped: "reset abort", Aborting: "", Aborted: "clear", Clearing: "abort",
+    };
+    check("the simulated PLC allows the PackML commands of each state", JSON.stringify(table?.production) === JSON.stringify(expected), JSON.stringify(table?.production));
+    check("Manual allows no Start", table?.manualIdle === "stop abort", table?.manualIdle);
+    check(
+      "each acting state ends with state complete in the next one",
+      JSON.stringify(table?.complete) ===
+        JSON.stringify({ Starting: "Execute", Completing: "Complete", Resetting: "Idle", Holding: "Held", Unholding: "Execute", Suspending: "Suspended", Unsuspending: "Execute", Stopping: "Stopped", Aborting: "Aborted", Clearing: "Stopped" }),
+      JSON.stringify(table?.complete),
+    );
+
+    const commands = ["reset", "start", "stop", "hold", "unhold", "suspend", "unsuspend", "abort", "clear"];
+    /** The commands the Web view enables, in order. */
+    const enabled = () =>
+      page(`${JSON.stringify(commands)}.filter((id) => { const b = document.querySelector('#web-host button[data-choice="' + id + '"]'); return b !== null && !b.disabled; }).join(" ")`);
+    const shows = (hint) => until(`document.getElementById("web-host").textContent.includes(${JSON.stringify(hint)})`, 6_000);
+    const running = `(document.getElementById("simulation-status")?.textContent ?? "").startsWith("Running")`;
+
+    check("the PackML example opens", await openExample("PackML"));
+    check("it checks, with its simulated PLC running", await until(`${READY} && !document.getElementById("simulation").hidden && ${running}`, 10_000), await text("simulation-status"));
+    check("it shows Idle", await shows("Idle: ready. Start runs a batch."), await text("web-host"));
+    check("in Idle, the Web view enables only Start, Stop and Abort", (await enabled()) === "start stop abort", await enabled());
+    check(
+      "the Web view's other commands are disabled buttons",
+      await page(`["reset", "hold", "unhold", "suspend", "unsuspend", "clear"].every((id) => document.querySelector('#web-host button[data-choice="' + id + '"]')?.disabled === true)`),
+    );
+    check(
+      "no emergency stop, and the screen and the example say it is hard-wired",
+      (await page(`![...document.querySelectorAll("#web-host button")].some((b) => /emergency|e-stop/i.test(b.textContent))`)) &&
+        (await text("web-host")).includes("hard-wired") &&
+        (await text("example-packml")).includes("hard-wired"),
+    );
+
+    // The revision shown, read in the JSON tab.
+    const revision = async () => {
+      await click("#tab-json");
+      const shown = await page(`JSON.parse(document.getElementById("json").textContent).revision`);
+      await click("#tab-web");
+      return shown;
+    };
+    const revisionBefore = await revision();
+    const listed = await page(`document.querySelectorAll("#intents li").length`);
+    // Two clicks before the next revision: the screen still shows Idle,
+    // the PLC is in Starting.
+    await page(`(() => { const b = document.querySelector('#web-host button[data-choice="start"]'); b.click(); b.click(); return true; })()`);
+    check("a double click on Start gives two intents", await until(`document.querySelectorAll("#intents li").length >= ${listed + 2}`), await text("intents"));
+    const notes = await page(`[...document.querySelectorAll("#intents li")].slice(0, 2).map((li) => li.querySelector(".note")?.textContent ?? "")`);
+    check("the first Start is accepted in Idle", (notes[1] ?? "").startsWith("Accepted by the simulated PLC: Start in Idle, now Starting"), JSON.stringify(notes));
+    check(
+      "the second is refused by the PLC, in Starting, with the screen unchanged",
+      (notes[0] ?? "").startsWith("Refused by the simulated PLC: Start is not allowed in Starting. The screen is unchanged."),
+      JSON.stringify(notes),
+    );
+    check("Start goes through Starting", await shows("Starting: getting ready to run."), await text("web-host"));
+    check("to Execute", await shows("Execute: producing."), await text("web-host"));
+    const after = await revision();
+    check("one revision for Starting and one for Execute, none for the refusal", after === revisionBefore + 2, `${revisionBefore} then ${after}`);
+    check("in Execute, Stop, Hold, Suspend and Abort are enabled", (await enabled()) === "stop hold suspend abort", await enabled());
+    check(
+      "the counts advance in Execute",
+      await until(`Number(/good_display = "([0-9]+)"/.exec(document.getElementById("overlay-list").textContent)?.[1] ?? 0) > 0`, 8_000),
+      await text("overlay-list"),
+    );
+    check("the speed rises toward the setpoint", await until(`/speed_display = "([1-9][0-9]*) packs/.test(document.getElementById("overlay-list").textContent)`), await text("overlay-list"));
+
+    await click(`#web-host button[data-choice="hold"]`);
+    check("Hold goes to Held", await shows("Held: Unhold resumes production."), await text("web-host"));
+    check("in Held, Unhold is enabled and Hold is not", (await enabled()) === "stop unhold abort", await enabled());
+    await click(`#web-host button[data-choice="unhold"]`);
+    check("Unhold goes back to Execute", await shows("Execute: producing."), await text("web-host"));
+
+    await click(`#web-host button[data-choice="abort"]`);
+    check("Abort goes to Aborted", await shows("Aborted: Clear is needed, then Reset."), await text("web-host"));
+    check("in Aborted, only Clear is enabled", (await enabled()) === "clear", await enabled());
+    await click(`#web-host button[data-choice="clear"]`);
+    check("Clear goes through Clearing to Stopped", await shows("Stopped: Reset is needed before Start."), await text("web-host"));
+    check("in Stopped, Start is disabled: Reset is needed first", (await enabled()) === "reset abort", await enabled());
+    await click(`#web-host button[data-choice="reset"]`);
+    check("Reset goes to Idle", await shows("Idle: ready. Start runs a batch."), await text("web-host"));
+    check("then Start is enabled again", (await enabled()) === "start stop abort", await enabled());
+
+    const said = (await page("window.__said")).filter((line) => line.startsWith("PackML state:"));
+    const states = ["Starting", "Execute", "Holding", "Held", "Unholding", "Execute", "Aborting", "Aborted", "Clearing", "Stopped", "Resetting", "Idle"];
+    check(
+      "each state change is announced once",
+      JSON.stringify(said) === JSON.stringify(states.map((state) => `PackML state: ${state}.`)),
+      JSON.stringify(said),
+    );
+    check("the refusal is announced", (await page("window.__said")).includes("Refused: Start in Starting."), JSON.stringify(await page("window.__said")));
+
+    // Editing the Values stops it; Run starts it again.
+    await page(`(() => { const v = document.getElementById("values"); v.value += "\\n# edited\\n"; v.dispatchEvent(new Event("input", { bubbles: true })); return true; })()`);
+    check("editing the Values stops the simulated PLC", await until(`(document.getElementById("simulation-status")?.textContent ?? "").startsWith("Stopped: the template or the Values were edited")`), await text("simulation-status"));
+    await until(READY);
+    await click(`#web-host button[data-choice="start"]`);
+    check(
+      "a command is then shown, not executed",
+      await until(`(document.querySelector("#intents li .note")?.textContent ?? "").startsWith("Not executed: the simulated PLC is stopped")`),
+      await text("intents"),
+    );
+    await click("#simulation-run");
+    check("Run the simulated PLC starts it again", await until(`${running} && ${READY}`), await text("simulation-status"));
+    check("from the Values: the edited values are reset", await page(`document.getElementById("overlay").hidden`));
+
+    // The variants start from their own state; Reset and another example
+    // stop the timers.
+    await openExample("PackML (aborted variant)");
+    check("the aborted variant enables only Clear", await until(`document.getElementById("web-host").textContent.includes("Aborted: Clear is needed")`) && (await enabled()) === "clear", await enabled());
+    // The unit mode's choices are commands that say the mode they switch
+    // to, the current one disabled, never options whose first one a view
+    // could draw as selected under "Current mode".
+    const switches = () =>
+      page(`["production", "maintenance", "manual"].map((mode) => { const b = document.querySelector('#web-host button[data-choice="mode-' + mode + '"]'); return b === null ? "none" : b.textContent + (b.disabled ? " (disabled)" : ""); }).join(", ")`);
+    check(
+      "in Aborted, the unit mode switches name their mode, Production's disabled",
+      (await switches()) === "Switch to Production (disabled), Switch to Maintenance, Switch to Manual",
+      await switches(),
+    );
+    await until(running);
+    await click(`#web-host button[data-choice="mode-maintenance"]`);
+    check(
+      "Switch to Maintenance changes the unit mode",
+      await until(`(document.getElementById("simulation-status")?.textContent ?? "").includes("unit mode Maintenance")`),
+      await text("simulation-status"),
+    );
+    check(
+      "then Switch to Production is enabled and Switch to Maintenance is not",
+      await until(`document.querySelector('#web-host button[data-choice="mode-maintenance"]')?.disabled === true`) &&
+        (await switches()) === "Switch to Production, Switch to Maintenance (disabled), Switch to Manual",
+      await switches(),
+    );
+    await openExample("PackML (execute variant)");
+    check("the execute variant runs: its counts advance", await until(`/good_display = "/.test(document.getElementById("overlay-list").textContent)`, 6_000), await text("overlay-list"));
+    await click("#reset");
+    check("Reset stops the simulated PLC", await until(`(document.getElementById("simulation-status")?.textContent ?? "").startsWith("Stopped by Reset")`), await text("simulation-status"));
+    await sleep(2_500);
+    check("and its timers: nothing more is written", await page(`document.getElementById("overlay").hidden`), await text("overlay-list"));
+    await openExample("PackML (held variant)");
+    await until(running);
+    await openExample("Settings");
+    await until(READY);
+    await sleep(2_500);
+    check(
+      "another example stops the timers and hides the simulated PLC",
+      (await page(`document.getElementById("overlay").hidden && document.getElementById("simulation").hidden`)),
+      await text("overlay-list"),
+    );
+    check("the simulated PLC works under the page's policy", (await csp()).length === 0, JSON.stringify(await csp()));
 
     const violations = await csp();
     check("no content security policy violation", violations.length === 0 && !problems.some((p) => p.startsWith("CSP")), JSON.stringify([...violations, ...problems]));

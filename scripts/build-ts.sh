@@ -19,7 +19,7 @@ root=$(cd "$(dirname "$0")/.." && pwd)
 cd "$root"
 
 out=${1:-playground/js}
-entries="main editor filler intents pretty raster share tabs webterminal"
+entries="main editor filler intents pretty raster share simulation tabs webterminal"
 
 for tool in bun tsc; do
     if ! command -v "$tool" > /dev/null; then

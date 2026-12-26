@@ -390,6 +390,106 @@ fn an_overlay_of_the_wrong_type_is_refused_by_name() {
     assert_eq!(answer["error"]["parameter"], "name_caret");
 }
 
+// The overlay of a simulated host (MUI-067, simulated hosts): booleans,
+// structured values and the absent marker, read as the Values are.
+
+const MACHINE: &str = r#"format = "manyui-template/1"
+screen_id = "machine"
+title = "Machine"
+
+[[widget]]
+type = "group"
+id = "main"
+label = ""
+
+[[widget]]
+in = "main"
+type = "instrument"
+id = "lamp"
+kind = "led"
+name = "Running"
+text = { param = "lamp_text" }
+traits = { param = "lamp" }
+
+[[widget]]
+in = "main"
+type = "text_entry"
+id = "setpoint"
+label = "Setpoint"
+value = { param = "setpoint" }
+caret = { param = "setpoint_caret" }
+max_length = 3
+enabled = true
+error = { param = "setpoint_error" }
+
+[[widget]]
+in = "main"
+type = "choice"
+id = "start"
+label = "Start"
+enabled = { param = "start_enabled" }
+"#;
+
+const MACHINE_VALUES: &str = "lamp_text = \"Off\"\nlamp = { value = false }\nsetpoint = \"120\"\n\
+     setpoint_caret = 3\nsetpoint_error = { absent = true }\nstart_enabled = true\n";
+
+/// The machine filled with `overlay`: the answer, parsed.
+fn machine(overlay: Value) -> Value {
+    parse(&fill(
+        &json!({ "template": MACHINE, "values": MACHINE_VALUES, "overlay": overlay, "revision": 2 })
+            .to_string(),
+    ))
+}
+
+#[test]
+fn a_simulated_host_overlays_booleans_traits_and_optional_texts() {
+    let answer = machine(json!({
+        "start_enabled": false,
+        "lamp": { "value": true },
+        "lamp_text": "On",
+        "setpoint_error": "From 10 to 200",
+    }));
+    let children = &answer["document"]["root"]["children"];
+    assert_eq!(children[0]["traits"], json!({ "value": true }), "{answer}");
+    assert_eq!(children[0]["text"], "On");
+    assert_eq!(children[1]["error"], "From 10 to 200");
+    assert_eq!(children[2]["enabled"], false);
+    assert_eq!(answer["document"]["revision"], 2);
+}
+
+#[test]
+fn the_absent_marker_clears_an_optional_text() {
+    let shown = machine(json!({ "setpoint_error": "From 10 to 200" }));
+    assert_eq!(shown["document"]["root"]["children"][1]["error"], "From 10 to 200");
+    let cleared = machine(json!({ "setpoint_error": { "absent": true } }));
+    let entry = &cleared["document"]["root"]["children"][1];
+    assert!(entry.get("error").is_none(), "{cleared}");
+}
+
+#[test]
+fn an_overlay_value_of_another_type_or_null_is_refused_by_name() {
+    for (name, value) in [
+        ("start_enabled", json!("no")),
+        ("start_enabled", json!({ "absent": true })),
+        ("lamp", json!(null)),
+        ("lamp_text", json!(true)),
+        ("setpoint_error", json!({ "absent": false })),
+    ] {
+        let answer = machine(json!({ name: value }));
+        assert_eq!(answer["error"]["source"], "overlay", "{name}: {answer}");
+        assert_eq!(answer["error"]["parameter"], name, "{answer}");
+    }
+}
+
+#[test]
+fn a_structured_overlay_is_checked_as_the_values_are() {
+    // A trait the led does not have: refused by manyui-core when filling,
+    // as the same table in the Values would be.
+    let answer = machine(json!({ "lamp": { "value": true, "needle": 1 } }));
+    assert!(answer.get("error").is_some(), "{answer}");
+    assert!(answer.get("document").is_none());
+}
+
 #[test]
 fn values_errors_keep_their_position_with_an_overlay() {
     let answer = parse(&fill(
