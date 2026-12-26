@@ -77,6 +77,19 @@ interface Example {
   simulation?: string;
 }
 
+/**
+ * The document's base direction (MUI-057): "rtl" when it sets `dir = "rtl"`,
+ * else "ltr", the page's and a document's default.
+ */
+function documentDir(document: string): "rtl" | "ltr" {
+  try {
+    const parsed: unknown = JSON.parse(document);
+    return typeof parsed === "object" && parsed !== null && (parsed as { dir?: unknown }).dir === "rtl" ? "rtl" : "ltr";
+  } catch {
+    return "ltr";
+  }
+}
+
 /** A view of the right column: it draws the last good document when open. */
 interface View {
   draw(document: string): void;
@@ -163,6 +176,7 @@ async function start(): Promise<void> {
   const stale = element("stale", HTMLElement);
   const nothing = element("nothing", HTMLElement);
   const frame = element("frame", HTMLElement);
+  const webScroll = element("web-scroll", HTMLElement);
   const webHost = element("web-host", HTMLElement);
   const jsonCode = element("json", HTMLElement);
   const linesText = element("lines", HTMLElement);
@@ -346,6 +360,15 @@ async function start(): Promise<void> {
   const views: Record<string, View> = {
     "tab-web": {
       draw(document) {
+        // The scroller takes the document's direction, so that a frame
+        // wider than the column opens at its inline start, the right edge
+        // of a right-to-left screen, and not cut there. A new direction
+        // opens at that start again (scrollLeft 0 is the start in both).
+        const direction = documentDir(document);
+        if (webScroll.dir !== direction) {
+          webScroll.dir = direction;
+          webScroll.scrollLeft = 0;
+        }
         refused.last = null;
         if (!web.render(document)) {
           // A document the filler's manyui-core accepted and the web
@@ -364,6 +387,13 @@ async function start(): Promise<void> {
       draw(document) {
         void serial(async () => {
           const answer = await filler.lines(document, logical);
+          // Logical order: each line a paragraph in the document's
+          // direction. Visual order: already ordered, so left to right,
+          // aligned to the right for a right-to-left document
+          // (playground.css).
+          const direction = documentDir(document);
+          linesText.dir = logical ? direction : "ltr";
+          linesText.dataset.documentDir = direction;
           if ("lines" in answer) {
             linesText.textContent = answer.lines;
             linesError.hidden = true;

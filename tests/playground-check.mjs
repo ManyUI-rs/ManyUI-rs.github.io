@@ -17,7 +17,12 @@
 // - a secret entry's characters never appear in the intents pane, the
 //   edited values or the shared link (PG-13);
 // - the Line mode tab draws the document, the right-to-left example
-//   included, in both orders (PG-23);
+//   included, in both orders (PG-23): in logical order its lines are
+//   paragraphs in the document's direction, and in visual order left to
+//   right, aligned to the right for a right-to-left document only;
+// - the Web view's scroller takes the document's direction, so that the
+//   right-to-left example's frame, wider than the column, opens at its
+//   start, the right edge, its title not cut (MUI-057);
 // - a Values error without a position puts the caret on its key;
 // - the instruments example's tank, gauge and LED are drawn by the
 //   anywidget-instruments library, not as their text, under the page's
@@ -361,17 +366,68 @@ async function main() {
     await openExample("Right to left");
     check("it draws the right-to-left example in logical order", await until(`document.getElementById("lines").textContent.includes("الإعدادات")`), await text("lines"));
     check("with its isolates", await page(`/[\\u2066-\\u2069]/.test(document.getElementById("lines").textContent)`));
+    const linesDirection = `(() => { const l = document.getElementById("lines"); const style = getComputedStyle(l); return [l.dir, style.direction, style.textAlign].join(" "); })()`;
+    check(
+      "in logical order, its lines are right-to-left paragraphs, as the document's dir",
+      await until(`${linesDirection}.startsWith("rtl rtl")`),
+      await page(linesDirection),
+    );
     await click('input[name="order"][value="visual"]');
     check(
       "and in visual order, without formatting characters",
       await until(`document.getElementById("lines").classList.contains("visual") && document.getElementById("lines").textContent.includes("English") && !/[\\u2066-\\u2069\\u202A-\\u202E\\u200E\\u200F\\u061C]/.test(document.getElementById("lines").textContent)`),
       await text("lines"),
     );
+    check(
+      "left to right, as already ordered, and aligned to the right",
+      (await page(linesDirection)) === "ltr ltr right",
+      await page(linesDirection),
+    );
+    await openExample("Settings");
+    check(
+      "a left-to-right document's lines are not aligned to the right",
+      await until(`document.getElementById("lines").textContent.includes("node-a") && ${linesDirection} === "ltr ltr start"`),
+      await page(linesDirection),
+    );
+    await click('input[name="order"][value="logical"]');
+    check(
+      "nor in logical order",
+      await until(`!document.getElementById("lines").classList.contains("visual") && ${linesDirection} === "ltr ltr start"`),
+      await page(linesDirection),
+    );
+
+    // The right-to-left example in the Web view (MUI-057): a frame wider
+    // than the column opens at its inline start, the right edge, never cut
+    // there, since the scroller takes the document's direction.
+    await openExample("Right to left");
+    await until(`document.getElementById("lines").textContent.includes("الإعدادات")`);
+    await click("#tab-web");
+    await click('input[name="width"][value="expanded"]');
+    const webScroll = `(() => { const s = document.getElementById("web-scroll"); return [s.dir, getComputedStyle(s).direction].join(" "); })()`;
+    check(
+      "the Web view's scroller takes the document's direction",
+      await until(`document.querySelector("#web-host .manyui")?.getAttribute("dir") === "rtl" && ${webScroll} === "rtl rtl"`),
+      await page(webScroll),
+    );
+    const startShown = `(() => {
+      const s = document.getElementById("web-scroll");
+      const box = s.getBoundingClientRect();
+      const frame = document.getElementById("frame").getBoundingClientRect();
+      const title = document.querySelector("#web-host .manyui-title bdi")?.getBoundingClientRect();
+      return s.scrollWidth > s.clientWidth && frame.right <= box.right + 1 && !!title && title.right <= box.right + 1 && title.left >= box.left - 1;
+    })()`;
+    check(
+      "and opens at its start: the frame is wider than the column, and its title is not cut",
+      await until(startShown),
+      JSON.stringify(await page(`(() => { const s = document.getElementById("web-scroll"); return { scrollLeft: s.scrollLeft, scrollWidth: s.scrollWidth, clientWidth: s.clientWidth }; })()`)),
+    );
+    await click('input[name="width"][value="medium"]');
 
     // Instruments (MUI-056): the library draws each one in the Web view.
     await click("#tab-web");
     await openExample("Instruments");
     check("the instruments example opens", await until(`document.getElementById("web-host").textContent.includes("Tank level")`), await text("web-host"));
+    check("a left-to-right document gives the scroller its direction back", (await page(webScroll)) === "ltr ltr", await page(webScroll));
     for (const kind of ["tank", "gauge", "led"]) {
       check(
         `the library draws the ${kind}`,
