@@ -123,12 +123,7 @@ fn answer(request: &EntryRequest) -> Result<String, String> {
             result.insert("refused".to_owned(), json!({ "code": code }));
         }
     }
-    let document = fill_document(
-        &template,
-        &request.values,
-        &overlay,
-        Some(request.revision),
-    )?;
+    let document = fill_document(&template, &request.values, &overlay, Some(request.revision))?;
     result.insert("document_text".to_owned(), Value::from(encode(&document)?));
     result.insert("overlay".to_owned(), Value::Object(overlay));
     Ok(Value::Object(result).to_string())

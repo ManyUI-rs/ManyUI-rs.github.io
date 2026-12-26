@@ -27,8 +27,8 @@ pub(crate) fn read(
     values: &str,
     overlay: &Map<String, Value>,
 ) -> Result<Values, String> {
-    let read =
-        Values::from_toml(template, values).map_err(|error| template_error(Source::Values, &error))?;
+    let read = Values::from_toml(template, values)
+        .map_err(|error| template_error(Source::Values, &error))?;
     let types: BTreeMap<&str, ParamType> = template.parameters().collect();
     let used: Vec<(&String, &Value)> = overlay
         .iter()
@@ -38,9 +38,8 @@ pub(crate) fn read(
         return Ok(read);
     }
     // The values parsed already: this parse succeeds as that one did.
-    let mut table: toml::Table = toml::from_str(values).map_err(|_| {
-        error_json(Source::Values, "the values are not TOML", None, Map::new())
-    })?;
+    let mut table: toml::Table = toml::from_str(values)
+        .map_err(|_| error_json(Source::Values, "the values are not TOML", None, Map::new()))?;
     for (name, value) in used {
         let wrong = || {
             let mut extra = Map::new();

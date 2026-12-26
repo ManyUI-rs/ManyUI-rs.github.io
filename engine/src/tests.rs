@@ -218,7 +218,8 @@ length = { param = "pass_length" }
 cursor = false
 "#;
 
-const FORM_VALUES: &str = "# The person's comment stays.\nname = \"abc\"\nname_caret = 3\npass_length = 0\n";
+const FORM_VALUES: &str =
+    "# The person's comment stays.\nname = \"abc\"\nname_caret = 3\npass_length = 0\n";
 
 /// The form filled at `revision` with `overlay`: the document's text.
 fn form(overlay: Value, revision: u64) -> String {
@@ -271,7 +272,10 @@ fn an_insert_goes_into_the_overlay_and_is_answered_at_the_new_revision() {
     assert_eq!(answer["widget"], "name");
     assert_eq!(answer["parameter"], "name");
     assert_eq!(answer["clipped"], false);
-    assert_eq!(answer["overlay"], json!({ "name": "abcd", "name_caret": 4 }));
+    assert_eq!(
+        answer["overlay"],
+        json!({ "name": "abcd", "name_caret": 4 })
+    );
     let document = parse(answer["document_text"].as_str().expect("a text"));
     assert_eq!(document["revision"], 2);
     let entry = &document["root"]["children"][0];
@@ -294,7 +298,11 @@ fn a_caret_move_changes_only_the_caret() {
     assert_eq!(answer["overlay"], json!({ "name": "abc", "name_caret": 2 }));
     let answer = edit(json!({}), 1, intent("name", 1, json!({ "caret": "home" })));
     assert_eq!(answer["overlay"]["name_caret"], 0);
-    let answer = edit(json!({}), 1, intent("name", 1, json!({ "caret": { "to": 1 } })));
+    let answer = edit(
+        json!({}),
+        1,
+        intent("name", 1, json!({ "caret": { "to": 1 } })),
+    );
     assert_eq!(answer["overlay"]["name_caret"], 1);
 }
 
@@ -308,14 +316,22 @@ fn an_insert_is_clipped_to_the_maximum_length() {
 #[test]
 fn a_refused_intent_is_answered_with_the_screen_unchanged_at_a_new_revision() {
     // A caret move to a position is bound to the revision shown.
-    let answer = edit(json!({}), 2, intent("name", 1, json!({ "caret": { "to": 1 } })));
+    let answer = edit(
+        json!({}),
+        2,
+        intent("name", 1, json!({ "caret": { "to": 1 } })),
+    );
     assert_eq!(answer["refused"]["code"], "stale-revision");
     assert_eq!(answer["overlay"], json!({}));
     let document = parse(answer["document_text"].as_str().expect("a text"));
     assert_eq!(document["revision"], 3);
     assert_eq!(document["root"]["children"][0]["value"], "abc");
 
-    let answer = edit(json!({}), 1, intent("name", 1, json!({ "insert": "\u{7}" })));
+    let answer = edit(
+        json!({}),
+        1,
+        intent("name", 1, json!({ "insert": "\u{7}" })),
+    );
     assert_eq!(answer["refused"]["code"], "invalid-text");
     let answer = edit(json!({}), 1, intent("other", 1, json!({ "insert": "a" })));
     assert_eq!(answer["refused"]["code"], "unknown-widget");
@@ -418,7 +434,13 @@ fn lines_of(document: &str, terminal_bidi: bool) -> String {
 #[test]
 fn line_mode_draws_the_settings_form() {
     let text = lines_of(&gallery_document("settings"), false);
-    for expected in ["Settings", "Device name", "node-a", "Time server", "Follow the system"] {
+    for expected in [
+        "Settings",
+        "Device name",
+        "node-a",
+        "Time server",
+        "Follow the system",
+    ] {
         assert!(text.contains(expected), "{expected}: {text}");
     }
 }
@@ -429,7 +451,9 @@ fn line_mode_keeps_its_isolates_for_right_to_left_text_or_writes_visual_order() 
     let logical = lines_of(&document, true);
     assert!(logical.contains("الإعدادات"), "{logical}");
     assert!(
-        logical.chars().any(|c| ('\u{2066}'..='\u{2069}').contains(&c)),
+        logical
+            .chars()
+            .any(|c| ('\u{2066}'..='\u{2069}').contains(&c)),
         "no isolate: {logical}"
     );
     let visual = lines_of(&document, false);
@@ -444,7 +468,10 @@ fn line_mode_keeps_its_isolates_for_right_to_left_text_or_writes_visual_order() 
 fn line_mode_is_logical_by_default_and_refuses_what_is_not_a_document() {
     let document = gallery_document("right-to-left");
     let answer = parse(&lines(&json!({ "document": document }).to_string()));
-    assert_eq!(answer["lines"].as_str(), Some(lines_of(&document, true).as_str()));
+    assert_eq!(
+        answer["lines"].as_str(),
+        Some(lines_of(&document, true).as_str())
+    );
     let answer = parse(&lines(&json!({ "document": "{}" }).to_string()));
     assert_eq!(answer["error"]["source"], "document");
 }
