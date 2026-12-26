@@ -167,6 +167,9 @@ diff -r "$work/js" "$work/js-again" > /dev/null || fail "two builds of the page 
 command rm -rf playground/js playground/wasm
 mkdir -p playground/js playground/wasm
 command cp -f "$work/first.wasm" playground/wasm/manyui_playground.wasm
+# The .wasm's REUSE sidecar, a committed source file, written again.
+printf '%s\n' "SPDX-FileCopyrightText: 2026 ManyUI-rs contributors" "SPDX-License-Identifier: MIT" \
+    > playground/wasm/manyui_playground.wasm.license
 command cp -f "$work/js/"*.js playground/js/
 
 engine_br=$(brotli -c -q 11 playground/wasm/manyui_playground.wasm | wc -c | tr -d ' ')
@@ -197,7 +200,7 @@ engine_br=$(brotli -c -q 11 playground/wasm/manyui_playground.wasm | wc -c | tr 
     echo
     echo "| File | SHA-256 | Bytes | gzip -9 | brotli -q 11 |"
     echo "|---|---|---|---|---|"
-    for file in $(cd playground && find js wasm -type f | LC_ALL=C sort); do
+    for file in $(cd playground && find js wasm -type f ! -name '*.license' | LC_ALL=C sort); do
         path="playground/$file"
         sum=$(sha256sum "$path" | cut -d' ' -f1)
         raw=$(wc -c < "$path" | tr -d ' ')
