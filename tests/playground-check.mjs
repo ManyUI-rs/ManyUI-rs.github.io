@@ -658,7 +658,7 @@ async function main() {
       await click("#tab-web");
       return shown;
     };
-    const before = await revision();
+    const revisionBefore = await revision();
     const listed = await page(`document.querySelectorAll("#intents li").length`);
     // Two clicks before the next revision: the screen still shows Idle,
     // the PLC is in Starting.
@@ -674,7 +674,7 @@ async function main() {
     check("Start goes through Starting", await shows("Starting: getting ready to run."), await text("web-host"));
     check("to Execute", await shows("Execute: producing."), await text("web-host"));
     const after = await revision();
-    check("one revision for Starting and one for Execute, none for the refusal", after === before + 2, `${before} then ${after}`);
+    check("one revision for Starting and one for Execute, none for the refusal", after === revisionBefore + 2, `${revisionBefore} then ${after}`);
     check("in Execute, Stop, Hold, Suspend and Abort are enabled", (await enabled()) === "stop hold suspend abort", await enabled());
     check(
       "the counts advance in Execute",
