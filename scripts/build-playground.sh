@@ -30,6 +30,9 @@ ENGINE_BUDGET=524288
 # step 4b measured 1,235,228 bytes, about 684 KB of them the six Noto
 # fonts KMS draws with; the owner raised it rather than drop fonts.
 RASTER_BUDGET=1572864
+# The web terminal module's budget, with brotli -q 11: MUI-036's 512 KiB
+# compressed for webterminal, which its package script checks with gzip.
+WEBTERMINAL_BUDGET=524288
 
 root=$(cd "$(dirname "$0")/.." && pwd)
 cd "$root"
@@ -95,6 +98,25 @@ grep -q "web/commit/$web" playground/index.html \
     || fail "playground/index.html does not show web $web"
 web_module=$(sed -n 's/^const WEB_PACKAGE = "\([^"]*\)";$/\1/p' playground/ts/main.ts)
 [ -f "playground/vendor/web/$web_module" ] || fail "main.ts loads $web_module, which is not vendored"
+# The web terminal package (step 4c): built by webterminal's
+# scripts/package.sh with manyui-rs at the page engine's revision, so that
+# a document decodes alike in every view, and copied in whole.
+wt_manifest=playground/vendor/webterminal/MANIFEST.md
+[ -f "$wt_manifest" ] \
+    || fail "playground/vendor/webterminal/ holds no package: copy it in first (playground/vendor/webterminal/README.md)"
+webterminal=$(sed -n 's/^| ManyUI-rs\/webterminal | `\([0-9a-f]*\)` |$/\1/p' "$wt_manifest")
+[ -n "$webterminal" ] || fail "$wt_manifest names no webterminal revision"
+wt_manyui_rs=$(sed -n 's/^| manyui-core, manyui-json, manyui-tui | `\([0-9a-f]*\)` |$/\1/p' "$wt_manifest")
+[ "$wt_manyui_rs" = "$manyui_rs" ] \
+    || fail "the web terminal package is built with manyui-rs ${wt_manyui_rs:-at no revision}, not $manyui_rs"
+grep -q "webterminal/commit/$webterminal" playground/index.html \
+    || fail "playground/index.html does not show webterminal $webterminal"
+wt_module=$(sed -n 's/^const WEBTERMINAL_PACKAGE = "\([^"]*\)";$/\1/p' playground/ts/main.ts)
+expected_wt="manyui_webterminal-$(printf %.12s "$webterminal")-core-$(printf %.12s "$manyui_rs").wasm"
+[ "$wt_module" = "$expected_wt" ] \
+    || fail "main.ts loads ${wt_module:-no web terminal module}, not the package's $expected_wt"
+[ -f "playground/vendor/webterminal/$wt_module" ] || fail "main.ts loads $wt_module, which is not vendored"
+[ -f "playground/vendor/webterminal/$wt_module.license" ] || fail "playground/vendor/webterminal/$wt_module has no .license sidecar"
 
 # The vendored package and the gallery's index, before building.
 python3 -I scripts/verify-playground.py --allow-unbuilt
@@ -211,6 +233,12 @@ engine_br=$(brotli -c -q 11 playground/wasm/manyui_playground.wasm | wc -c | tr 
 raster_br=$(brotli -c -q 11 playground/wasm/manyui_playground_raster.wasm | wc -c | tr -d ' ')
 [ "$raster_br" -le "$RASTER_BUDGET" ] \
     || fail "the raster module is $raster_br bytes with brotli, over PG-32's budget of $RASTER_BUDGET"
+wt_path="playground/vendor/webterminal/$wt_module"
+wt_raw=$(wc -c < "$wt_path" | tr -d ' ')
+wt_gz=$(gzip -9n < "$wt_path" | wc -c | tr -d ' ')
+wt_br=$(brotli -c -q 11 "$wt_path" | wc -c | tr -d ' ')
+[ "$wt_br" -le "$WEBTERMINAL_BUDGET" ] \
+    || fail "the web terminal module is $wt_br bytes with brotli, over its budget of $WEBTERMINAL_BUDGET"
 
 {
     echo "<!--"
@@ -229,12 +257,13 @@ raster_br=$(brotli -c -q 11 playground/wasm/manyui_playground_raster.wasm | wc -
     echo "| manyui-core, manyui-json (raster module) | \`$manyui_rs\` |"
     echo "| ManyUI-rs/manyui-raster (raster module, without its \`private\` feature) | \`$manyui_raster\` |"
     echo "| ManyUI-rs/web (vendor/web, unchanged) | \`$web\` |"
+    echo "| ManyUI-rs/webterminal (vendor/webterminal, unchanged), with manyui-core, manyui-json, manyui-tui at \`$wt_manyui_rs\` | \`$webterminal\` |"
     echo "| rustc | \`$(rustc --version)\` |"
     echo "| bun | \`$bun_version\` |"
     echo "| tsc | \`$tsc_version\` |"
     echo "| nixpkgs (nix/pins.json) | \`$nixpkgs\` |"
     echo
-    echo "Budgets, with brotli -q 11 (PG-32): the page engine at most $ENGINE_BUDGET bytes, now $engine_br; the raster module, with its embedded fonts, loaded when the Raster tab is first opened, at most $RASTER_BUDGET bytes, now $raster_br. The web package's own sizes are in vendor/web/MANIFEST.md."
+    echo "Budgets, with brotli -q 11 (PG-32): the page engine at most $ENGINE_BUDGET bytes, now $engine_br; the raster module, with its embedded fonts, loaded when the Raster tab is first opened, at most $RASTER_BUDGET bytes, now $raster_br; the web terminal module (vendor/webterminal/$wt_module), loaded when the Web terminal tab is first opened, at most $WEBTERMINAL_BUDGET bytes, now $wt_br ($wt_raw raw, $wt_gz with gzip -9). The web and web terminal packages' own sizes and SHA-256 sums are in vendor/web/MANIFEST.md and vendor/webterminal/MANIFEST.md."
     echo
     echo "| File | SHA-256 | Bytes | gzip -9 | brotli -q 11 |"
     echo "|---|---|---|---|---|"
