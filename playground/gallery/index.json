@@ -2,7 +2,7 @@
   "format": "manyui-playground-gallery/1",
   "source": {
     "repository": "ManyUI-rs/manyui-rs",
-    "revision": "9873bd6dc6cba336b2317b6a35c34ea57e2ff425",
+    "revision": "53ff57ddbb7566fd45acb663f38cfc25c3101151",
     "path": "crates/manyui-template/tests/fixtures/gallery"
   },
   "examples": [

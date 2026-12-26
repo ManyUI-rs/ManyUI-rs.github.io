@@ -55,7 +55,7 @@ All notable changes to the site are listed here. The format follows
   it again. Nothing is sent anywhere, and the example is a supervisory
   mock-up with no emergency stop, never a safety function.
 - The gallery's PackML example and its Execute, Held and Aborted
-  variants, copied from manyui-rs `9873bd6`, a commit that changes only
+  variants, copied from manyui-rs `53ff57d`, a commit that changes only
   fixtures and tests since the engine's pin `e0798cd`. Its order is
   meant to open the Raster view unscrolled at 1024 × 768 (to be seen on
   the build machine): the state and the stack light, then the speed
