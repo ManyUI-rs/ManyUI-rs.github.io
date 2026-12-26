@@ -41,9 +41,9 @@ unsafe fn take(ptr: *mut u8, len: usize) -> Vec<u8> {
 fn answer(request: Vec<u8>, call: impl FnOnce(&str) -> String) -> usize {
     let text = match String::from_utf8(request) {
         Ok(text) => call(&text),
-        Err(_) => String::from(
-            r#"{"error":{"source":"request","message":"the request is not UTF-8"}}"#,
-        ),
+        Err(_) => {
+            String::from(r#"{"error":{"source":"request","message":"the request is not UTF-8"}}"#)
+        }
     };
     ANSWER.with_borrow_mut(|answer| {
         *answer = text.into_bytes();

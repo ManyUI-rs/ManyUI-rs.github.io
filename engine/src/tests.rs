@@ -42,7 +42,10 @@ fn a_filled_template_answers_its_document_as_written() {
     assert!(answer.ends_with('}'));
     // The document's text is encode's output, whole and in its order.
     let text = &answer["{\"document\":".len()..answer.len() - 1];
-    assert!(text.starts_with("{\"version\":\"manyui-document/1\""), "{text}");
+    assert!(
+        text.starts_with("{\"version\":\"manyui-document/1\""),
+        "{text}"
+    );
     let document = parse(text);
     assert_eq!(document["screen_id"], "about");
     assert_eq!(document["root"]["children"][0]["text"], "1.2.0");
@@ -51,9 +54,8 @@ fn a_filled_template_answers_its_document_as_written() {
 
 #[test]
 fn the_revision_is_the_one_the_page_sets() {
-    let answer = fill(
-        &json!({ "template": ABOUT, "values": "version = \"1\"", "revision": 3 }).to_string(),
-    );
+    let answer =
+        fill(&json!({ "template": ABOUT, "values": "version = \"1\"", "revision": 3 }).to_string());
     assert_eq!(parse(&answer)["document"]["revision"], 3);
 }
 
@@ -153,7 +155,9 @@ focused = { param = "focused" }
 
 #[test]
 fn parameters_of_a_refused_template_give_the_error() {
-    let answer = parse(&parameters(&json!({ "template": "format = 1" }).to_string()));
+    let answer = parse(&parameters(
+        &json!({ "template": "format = 1" }).to_string(),
+    ));
     assert_eq!(answer["error"]["source"], "template");
 }
 
